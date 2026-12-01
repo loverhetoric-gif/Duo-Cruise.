@@ -1,4 +1,4 @@
-// ナビの声の間の YouTube(クロスフェード → 無音でスロー → 戻す)。TvPane が TV 版 YouTube のページへ入れる。
+// ナビの声の間の YouTube(クロスフェード → 無音でスロー → 戻す)。TvPane が TV 向け YouTube のページへ入れる。
 // 一度入れると window.__duoVoice(on, o) が使える。o = { base: 戻す音量(0〜1), mode: 'slow' | 'pause' }。
 // 呼ぶ側(DuoActivity)は、声の流れが開いたらすぐ on=true、全部の声の流れが閉じてから 0.3 秒の余韻をおいて on=false
 // (0.3 秒以内に次の声が始まれば、一つの声としてつながる)。
@@ -20,8 +20,8 @@
 //   ・「1 秒を超えたらスロー」はその声の始まりから数える(短い声が続いても、1 回ずつが 1 秒未満ならスローにしない)
 // スローの音は一切聞かせない(本人の指定):
 //   ・速さを変えるのは、音量 0 かつ消音の間だけ。消音を外すのは、速さが元に戻ったのを確かめてから
-//   ・消音の間に YouTube が音量・消音を戻したら、その瞬間に押さえ直す(volumechange・play を見張る)
-//   ・声の間に YouTube が速さを変えたら、すぐ 0.1 倍に戻す(ratechange を見張る。1 秒ごとの確認もする)
+//   ・消音の間に YouTube が音量・消音を戻したら、その瞬間に押さえ直す(volumechange・play を監視する)
+//   ・声の間に YouTube が速さを変えたら、すぐ 0.1 倍に戻す(ratechange を監視する。1 秒ごとの確認もする)
 // 音量の跳びを出さない:
 //   ・下げる・戻す途中に YouTube が音量を変えたら、その瞬間に今の目標の音量へ戻す
 //   ・動画が入れ替わったら(次の動画など)、新しい動画にも今の状態(目標の音量・消音・スロー)をすぐ当てる。
@@ -29,7 +29,7 @@
 //   ・Duo Cruise の他の音量の操作(__duoFade)は、ここが動いている間は止める
 // 変わってから戻すのではなく、変わらないようにする:
 //   ・声の対応中は、動画の音量・消音・速さへの書き込み(YouTube 自身のもの)を受け止め、今の目標の値にする
-//     (HTMLMediaElement の volume・muted・playbackRate の書き込み口に挟む。対応中だけ。戻し切ったら素通し)
+//     (HTMLMediaElement の volume・muted・playbackRate の書き込み処理に挟む。対応中だけ。戻し切ったら素通し)
 //     音が出ている間に YouTube が速さ・消音を変えたら(見ている人の操作)、それを新しい元の状態として受け入れる
 //   ・新しい動画がページに現れたら、その場で今の状態を当てる(MutationObserver)
 // 元の状態(声が始まる前の速さ・消音)を覚えて、そこへ戻す(1.25 倍で見ていれば 1.25 倍へ、消音していたら消音のまま)。
@@ -88,7 +88,7 @@
       if (Math.abs(v.volume - S.target) > 0.005) raw(dV, v, S.target);
     }
   }
-  // 書き込み口に挟む(声の対応中だけ働く。こちらの書き込みは own=true で素通し)
+  // 書き込み処理に挟む(声の対応中だけ働く。こちらの書き込みは own=true で素通し)
   var P = HTMLMediaElement.prototype, own = false;
   var dV = Object.getOwnPropertyDescriptor(P, 'volume'), dM = Object.getOwnPropertyDescriptor(P, 'muted'),
       dR = Object.getOwnPropertyDescriptor(P, 'playbackRate');

@@ -88,7 +88,7 @@ public final class DuoLog {
         }, 3000);
     }
 
-    /** 画面の記録と logcat にだけ残す(更新アプリへは送らない。ほかの部品が送り済みのもの用)。 */
+    /** 画面の記録と logcat にだけ残す(更新アプリへは送らない。ほかのコンポーネントが送り済みのもの用)。 */
     static void local(String kind, String t) { add(kind, t, false); }
 
     private static void add(String kind, String t) { add(kind, t, true); }
@@ -105,7 +105,7 @@ public final class DuoLog {
     }
 
     /**
-     * ほかの部品(tv/ の TvLog、carplay/ など)から使う入り口。画面の記録・logcat・更新アプリの3か所に残す。
+     * ほかのコンポーネント(tv/ の TvLog、carplay/ など)から使う入り口。画面の記録・logcat・更新アプリの3か所に残す。
      * kind は log / state / keys / screen / error / result。
      */
     public static void send(Context c, String kind, String text) {

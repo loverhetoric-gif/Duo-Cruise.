@@ -36,7 +36,7 @@ import java.util.Set;
  *   <li>HTTP で機器の説明(dd.xml)と /apps/YouTube を返す</li>
  *   <li>iPhone から POST /apps/YouTube(pairingCode など)が来たら {@link Listener#onLaunch} を呼ぶ</li>
  * </ul>
- * Android の部品は使わない(Mac 上の単体テストで動かすため)。マルチキャストの許可(MulticastLock)は呼ぶ側が持つ。
+ * Android のコンポーネントは使わない(Mac 上の単体テストで動かすため)。マルチキャストの許可(MulticastLock)は呼ぶ側が持つ。
  */
 public final class DialServer {
     public static final String DIAL_ST = "urn:dial-multiscreen-org:service:dial:1";
@@ -74,7 +74,7 @@ public final class DialServer {
         this(friendlyName, uuid, listener, 1900, 56790);
     }
 
-    /** テスト用: SSDP と HTTP の口を指定する(HTTP は 0 で空いている口)。 */
+    /** テスト用: SSDP と HTTP のポートを指定する(HTTP は 0 で空いているポート)。 */
     DialServer(String friendlyName, String uuid, Listener listener, int ssdpPort, int httpPort) {
         this.friendlyName = friendlyName;
         this.uuid = uuid;
@@ -122,7 +122,7 @@ public final class DialServer {
 
     /** 今の状態(1行)。 */
     public String status() {
-        return "DIAL " + (running ? "動作中" : "停止") + " 口=" + httpPort() + " 回線=" + joined
+        return "DIAL " + (running ? "動作中" : "停止") + " ポート=" + httpPort() + " 回線=" + joined
                 + " 探された=" + searches + " 起動=" + launches
                 + (lastFoundOn.isEmpty() ? "" : " 最後に見つかった回線=" + lastFoundOn)
                 + (additionalData.isEmpty() ? "" : " screenId=" + (additionalData.containsKey("screenId") ? "あり" : "なし"));
@@ -374,7 +374,7 @@ public final class DialServer {
             return new Response(200, "OK", "text/plain", cors, "");
         }
         if (path.equals("/apps/YouTube/dial_data") && method.equals("POST")) {
-            // TV 版 YouTube が自分の screenId 等を知らせてくる(来れば、次から iPhone がすぐつながる)
+            // TV 向け YouTube が自分の screenId 等を知らせてくる(来れば、次から iPhone がすぐつながる)
             additionalData.clear();
             additionalData.putAll(parseForm(body));
             log("DIAL 追加情報を受け取り: " + additionalData.keySet());

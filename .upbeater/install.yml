@@ -1,8 +1,8 @@
 # Duo Slate（apps/slate）を、同じ Wi-Fi にいる iPhone に直接入れる（手動で動かす）。頻繁に試す時はこちらが早い
-# - Mac とペアリング済みで、同じ Wi-Fi にいる iPhone に入れる（Upbeater の組み込み部品 install-ios）
+# - Mac とペアリング済みで、同じ Wi-Fi にいる iPhone に入れる（Upbeater の組み込みコンポーネント install-ios）
 # - アプリの ID は TestFlight と同じ（com.yuki.duocruise.pad）。上書きで入れるので、設定は残る
 # - 署名は有料の登録の開発用（約 1 年もつ）。署名の準備には App Store Connect API のパス（Upbeater TestFlight Admin）を使う
-# - apps/ の中は変えない（変えると GitHub Actions が Android 版を作り、車へ正式版として配るため）
+# - apps/ の中は変えない（変えると GitHub Actions が Android 向けを作り、車へ正式リリースとして配るため）
 name: install
 on:
   manual: {}
@@ -16,7 +16,7 @@ jobs:
       cancel-in-progress: false
     steps:
       - uses: checkout
-      - name: 署名付きで組み立てる
+      - name: 署名付きでビルドする
         working-directory: apps/slate
         run: |
           set -euo pipefail

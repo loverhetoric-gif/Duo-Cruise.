@@ -11,7 +11,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- 指示 updater:packages(入っているアプリの一覧を読むだけ)のため -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
-    <!-- 指示 updater:multiplay-log(機器の CarPlay の部品の記録を読むだけ)のため。adb で pm grant して使う -->
+    <!-- 指示 updater:multiplay-log(機器の CarPlay のコンポーネントの記録を読むだけ)のため。adb で pm grant して使う -->
     <uses-permission android:name="android.permission.READ_LOGS" tools:ignore="ProtectedPermissions" />
     <!-- 自作アプリ(同じ署名)どうしの記録・指示のやり取り。同じ署名のアプリだけが持てる -->
     <permission
@@ -50,7 +50,7 @@
                 <action android:name="com.yuki.duocruise.updater.LOG" />
             </intent-filter>
         </receiver>
-        <!-- 今すぐ確認(新しい版ができた合図を受けた Duo Cruise から。送れるのは同じ署名のアプリだけ) -->
+        <!-- 今すぐ確認(新しいバージョンの公開通知を受けた Duo Cruise から。送れるのは同じ署名のアプリだけ) -->
         <receiver
             android:name=".CheckReceiver"
             android:exported="true"

@@ -67,7 +67,7 @@ struct PadScreen: View {
 
     var body: some View {
         // 時計・ステータスバーと下のホームバーの高さは GeometryReader で受け取る
-        // (描くたびに UIKit の窓から直接読むと、SwiftUI の描き直しが止まるため)
+        // (描くたびに UIKit のウィンドウから直接読むと、SwiftUI の描き直しが止まるため)
         GeometryReader { geo in content(geo.safeAreaInsets) }
             .onAppear {
                 #if DEBUG

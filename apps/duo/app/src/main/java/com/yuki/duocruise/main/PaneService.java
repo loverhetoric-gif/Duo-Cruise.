@@ -12,7 +12,7 @@ import android.view.accessibility.AccessibilityEvent;
  */
 public class PaneService extends AccessibilityService {
     private static volatile PaneService live;
-    /** 汎用モード(ホームや他アプリを操作)の受け口。ユーザー補助が動いている間だけある。 */
+    /** 汎用モード(ホームや他アプリを操作)のハンドラ。ユーザー補助が動いている間だけある。 */
     private SystemPad systemPad;
 
     static boolean isLive() { return live != null; }

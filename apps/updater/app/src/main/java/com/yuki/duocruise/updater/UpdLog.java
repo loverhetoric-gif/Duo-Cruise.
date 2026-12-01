@@ -34,7 +34,7 @@ final class UpdLog {
         if (file != null) try (FileWriter w = new FileWriter(file, true)) { w.write(l + "\n"); } catch (Exception ignored) {}
         Listener x = listener;
         if (x != null) x.changed();
-        // 記録シートへも送る(受け口が未設定なら端末に溜めるだけ)
+        // 記録シートへも送る(エンドポイントが未設定なら端末に溜めるだけ)
         Remote.own(t.contains("失敗") || t.contains("不一致") ? "error" : "log", t);
     }
 

@@ -3,10 +3,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- 運転の見張り(止まった・駐車)と、日の出・日の入り -->
+    <!-- 運転状態の監視(止まった・駐車)と、日の出・日の入り -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- TV 版 YouTube(D の tv/DialServer): iPhone から自動で見つけてもらう(DIAL/SSDP) -->
+    <!-- TV 向け YouTube(D の tv/DialServer): iPhone から自動で見つけてもらう(DIAL/SSDP) -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <!-- 記録の送信(宣言は更新アプリ。署名が同じアプリだけ) -->
@@ -31,7 +31,7 @@
         android:theme="@style/Duo"
         android:hardwareAccelerated="true"
         android:supportsRtl="false">
-        <!-- 本体: 1つの画面の中に左右2つの枠(CarPlay / TV 版 YouTube)と操作盤 -->
+        <!-- 本体: 1つの画面の中に左右2つの枠(CarPlay / TV 向け YouTube)と操作盤 -->
         <activity
             android:name=".DuoActivity"
             android:exported="true"
@@ -90,7 +90,7 @@
                 <action android:name="android.intent.action.REBOOT" />
             </intent-filter>
         </receiver>
-        <!-- 記録シートの「指示」の受け口(送れるのは同じ署名の更新アプリだけ) -->
+        <!-- 記録シートの「指示」のレシーバー(送れるのは同じ署名の更新アプリだけ) -->
         <receiver
             android:name=".CommandReceiver"
             android:exported="true"

@@ -23,11 +23,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Upbeater から新しい版のまとめ(zip)を受け取り、入っているアプリより新しければ入れる(docs/Upbeater配布_設計書.md)。
- * ・まとめの中の manifest.json(tools/make_manifest.py の形)に、アプリごとのパッケージ・版番号・ファイル・SHA-256 がある
- * ・受け取ったまとめは、次の版が来るまで端末に置いておく(未導入のアプリを入れる・1つ前に戻すときに使う)
- * ・「1つ前の版に戻す」は、まとめに付いている「1つ前の版を同じ版番号で作り直したもの」を入れる
- *   (Android は版番号を下げられないため、版番号は今と同じにして中身だけ1つ前にする)
+ * Upbeater から新しいバージョンのパッケージ(zip)を受け取り、入っているアプリより新しければ入れる(docs/Upbeater配布_設計書.md)。
+ * ・パッケージの中の manifest.json(tools/make_manifest.py の形)に、アプリごとのパッケージ・バージョン番号・ファイル・SHA-256 がある
+ * ・受け取ったパッケージは、次のバージョンが来るまで端末に置いておく(未導入のアプリを入れる・1つ前に戻すときに使う)
+ * ・「1つ前のバージョンに戻す」は、パッケージに付いている「1つ前のバージョンを同じバージョン番号で作り直したもの」を入れる
+ *   (Android はバージョン番号を下げられないため、バージョン番号は今と同じにして中身だけ1つ前にする)
  */
 final class UpdateEngine {
     static final String ACTION = "com.yuki.duocruise.updater.INSTALL_RESULT";
@@ -48,7 +48,7 @@ final class UpdateEngine {
         boolean needsUpdate() { return installed >= 0 && versionCode > installed; }
     }
 
-    /** 端末に置いてある、受け取り済みのまとめ。 */
+    /** 端末に置いてある、受け取り済みのパッケージ。 */
     static final class Release {
         String name;
         long seq;
@@ -68,7 +68,7 @@ final class UpdateEngine {
         return new File(base, "upbeater");
     }
 
-    /** 置いてあるまとめを読む。無ければ null。 */
+    /** 置いてあるパッケージを読む。無ければ null。 */
     static Release cached(Context c) throws Exception {
         long seq = prefs(c).getLong("bundle_seq", 0);
         if (seq <= 0) return null;
@@ -78,7 +78,7 @@ final class UpdateEngine {
         Release r = new Release();
         r.seq = seq;
         r.dir = dir;
-        r.name = "版 " + seq;
+        r.name = "バージョン " + seq;
         byte[] b = new byte[(int) Math.min(m.length(), 1 << 20)];
         try (InputStream in = new FileInputStream(m)) { int off = 0, n; while (off < b.length && (n = in.read(b, off, b.length - off)) > 0) off += n; }
         r.manifest = new JSONObject(new String(b, "UTF-8"));
@@ -86,14 +86,14 @@ final class UpdateEngine {
     }
 
     /**
-     * Upbeater に照合し、新しい版があれば取得して置き換える。無ければ置いてあるまとめを使う。
-     * 同じ版を取り直さない(入れ終わるまで通番は進めないため、同じ版を何度も勧められる)。
+     * Upbeater にチェックし、新しいバージョンがあれば取得して置き換える。無ければ置いてあるパッケージを使う。
+     * 同じバージョンを取り直さない(入れ終わるまでシーケンス番号は進めないため、同じバージョンを何度も勧められる)。
      */
     static Release release(Context c) throws Exception {
         Release have = cached(c);
         Upbeater.Offer o = Upbeater.check(c);
         if (o != null && (have == null || have.seq != o.seq)) {
-            UpdLog.add("Upbeater に新しい版(版 " + o.seq + (o.rollback ? "・巻き戻し" : "") + ")があります。取得します");
+            UpdLog.add("Upbeater に新しいバージョン(バージョン " + o.seq + (o.rollback ? "・巻き戻し" : "") + ")があります。取得します");
             Upbeater.report(c, o.seq, "downloading", null);
             File root = bundleRoot(c);
             root.mkdirs();
@@ -101,12 +101,12 @@ final class UpdateEngine {
             Upbeater.download(c, o, next);
             File cur = new File(root, "current");
             Upbeater.deleteTree(cur);
-            if (!next.renameTo(cur)) throw new Exception("まとめを置き換えられません");
+            if (!next.renameTo(cur)) throw new Exception("パッケージを置き換えられません");
             prefs(c).edit().putLong("bundle_seq", o.seq).apply();
-            Upbeater.report(c, o.seq, "verifying", "まとめの署名・SHA-256 を確かめました");
+            Upbeater.report(c, o.seq, "verifying", "パッケージの署名・SHA-256 を確かめました");
             have = cached(c);
         }
-        if (have == null) throw new Exception("Upbeater に配る版がまだありません");
+        if (have == null) throw new Exception("Upbeater に配るバージョンがまだありません");
         return have;
     }
 
@@ -143,33 +143,33 @@ final class UpdateEngine {
         return items(c, r, "apps");
     }
 
-    /** いま使っているまとめ(入れ終わったかの判定と報告に使う)。 */
+    /** いま使っているパッケージ(入れ終わったかの判定と報告に使う)。 */
     private static Release current;
 
     private static String now() { return new SimpleDateFormat("MM/dd HH:mm", Locale.JAPAN).format(new Date()); }
 
-    /** 確かめる間隔(合図の直後、20 秒後、60 秒後)。 */
+    /** 確かめる間隔(通知の直後、20 秒後、60 秒後)。 */
     private static final long[] RETRY_MS = {0, 20_000, 40_000};
     private static final java.util.concurrent.atomic.AtomicBoolean realtimeBusy = new java.util.concurrent.atomic.AtomicBoolean();
 
     /**
-     * 新しい版ができた合図を受けたときの確認(リアルタイムの更新)。呼んだスレッドで最後まで動く。
-     * 合図は更新アプリ自身(PushListener)と Duo Cruise の中継(CheckReceiver)の両方から届くので、
-     * 確認中に届いた分は捨てる。公開の直後は新しい版がまだ配れる状態になっていないことがあるため、
+     * 新しいバージョンの公開通知を受けたときの確認(リアルタイムの更新)。呼んだスレッドで最後まで動く。
+     * 通知は更新アプリ自身(PushListener)と Duo Cruise の中継(CheckReceiver)の両方から届くので、
+     * 確認中に届いた分は捨てる。公開の直後は新しいバージョンがまだ配れる状態になっていないことがあるため、
      * 何も入らなければ少し待って確かめ直す。結果はすぐ記録シートへ送る。
-     * @param from 合図の届き方(記録用)
+     * @param from 通知の届き方(記録用)
      */
     static int checkRealtime(Context c, String from) {
         if (!realtimeBusy.compareAndSet(false, true)) {
-            UpdLog.add("新しい版の合図(" + from + ")を受けました。すでに確認中なので、そちらに任せます");
+            UpdLog.add("新しいバージョンの通知(" + from + ")を受けました。すでに確認中なので、そちらに任せます");
             return 0;
         }
         try {
-            UpdLog.add("新しい版の合図(" + from + ")を受けました。今すぐ確認します");
+            UpdLog.add("新しいバージョンの通知(" + from + ")を受けました。今すぐ確認します");
             int n = 0;
             for (long wait : RETRY_MS) {
                 if (wait > 0) {
-                    UpdLog.add("新しい版がまだ見えないので、" + wait / 1000 + " 秒後に確かめ直します");
+                    UpdLog.add("新しいバージョンがまだ見えないので、" + wait / 1000 + " 秒後に確かめ直します");
                     Remote.kick();
                     Thread.sleep(wait);
                 }
@@ -190,7 +190,7 @@ final class UpdateEngine {
     static int checkAndInstall(Context c, boolean includeMissing) { return checkAndInstall(c, includeMissing, false); }
 
     /**
-     * periodic=true は 15 分ごとの定期確認。新しい版があれば、Duo Cruise 本体も含めてその場で入れ替える
+     * periodic=true は 15 分ごとの定期確認。新しいバージョンがあれば、Duo Cruise 本体も含めてその場で入れ替える
      * (2026-10-29 本人: 更新は停車中の検証で行うもの。起動直後にしか入れ替えない制限は外した)。
      */
     static int checkAndInstall(Context c, boolean includeMissing, boolean periodic) {
@@ -212,7 +212,7 @@ final class UpdateEngine {
                     UpdLog.add(it.label + ": v" + it.installed + " → v" + it.versionCode + " を取得します");
                     long t0 = System.currentTimeMillis();
                     File f = download(c, it);
-                    UpdLog.add(it.label + ": 取得・照合OK(" + (f.length() / 1024) + " KB、"
+                    UpdLog.add(it.label + ": 取得・検証OK(" + (f.length() / 1024) + " KB、"
                             + (System.currentTimeMillis() - t0) / 1000 + " 秒)。インストールします");
                     try {
                         install(c, f, it);
@@ -236,7 +236,7 @@ final class UpdateEngine {
     }
 
     /**
-     * まとめの中のアプリが、すべてまとめの版(以上)になっていれば、その版を入れ終えたとして Upbeater に知らせる。
+     * パッケージの中のアプリが、すべてパッケージのバージョン(以上)になっていれば、そのバージョンを入れ終えたとして Upbeater に知らせる。
      * 入れ始めたものがあるときは結果を待つ(次の確認で判定する。更新アプリ自身は入れ替えで止まるため)。
      */
     private static void settle(Context c, int started) throws Exception {
@@ -245,13 +245,13 @@ final class UpdateEngine {
         if (started > 0) { Upbeater.report(c, r.seq, "installing", started + " 件のインストールを始めました"); return; }
         for (Item it : items(c, r, "apps")) if (it.installed < it.versionCode) return;
         Upbeater.markApplied(c, r.seq);
-        Upbeater.report(c, r.seq, "installed", "まとめのアプリをすべて入れ終えました");
-        UpdLog.add("版 " + r.seq + " を入れ終えました(Upbeater に知らせました)");
+        Upbeater.report(c, r.seq, "installed", "パッケージのアプリをすべて入れ終えました");
+        UpdLog.add("バージョン " + r.seq + " を入れ終えました(Upbeater に知らせました)");
     }
 
     /**
-     * 1つ前の版に戻す。置いてあるまとめの manifest の rollback(1つ前の中身・今と同じ版番号)を入れる。
-     * 今のまとめの版が入っているアプリだけが対象(古いものは触らない)。
+     * 1つ前のバージョンに戻す。置いてあるパッケージの manifest の rollback(1つ前の中身・今と同じバージョン番号)を入れる。
+     * 今のパッケージのバージョンが入っているアプリだけが対象(古いものは触らない)。
      */
     static int rollback(Context c) {
         synchronized (LOCK) {
@@ -259,21 +259,21 @@ final class UpdateEngine {
             int started = 0;
             try {
                 Release r = cached(c);
-                if (r == null) { UpdLog.add("戻せる版がありません(まだ版を受け取っていません)"); return 0; }
+                if (r == null) { UpdLog.add("戻せるバージョンがありません(まだバージョンを受け取っていません)"); return 0; }
                 String of = r.manifest.optString("rollbackOf", "");
                 List<Item> list = items(c, r, "rollback");
                 if (list.isEmpty()) {
-                    UpdLog.add("戻せる版がありません(" + r.name + " には1つ前の版が付いていません)");
+                    UpdLog.add("戻せるバージョンがありません(" + r.name + " には1つ前のバージョンが付いていません)");
                     return 0;
                 }
-                UpdLog.add("1つ前の版(" + (of.isEmpty() ? "?" : of) + ")に戻します");
+                UpdLog.add("1つ前のバージョン(" + (of.isEmpty() ? "?" : of) + ")に戻します");
                 for (Item it : list) {
                     if (it.installed != it.versionCode) {
-                        UpdLog.add(it.label + ": 今の版(v" + it.versionCode + ")ではないので戻しません (入っているのは v" + it.installed + ")");
+                        UpdLog.add(it.label + ": 今のバージョン(v" + it.versionCode + ")ではないので戻しません (入っているのは v" + it.installed + ")");
                         continue;
                     }
                     File f = download(c, it);
-                    UpdLog.add(it.label + ": 1つ前の版を取得・照合OK。入れ直します");
+                    UpdLog.add(it.label + ": 1つ前のバージョンを取得・検証OK。入れ直します");
                     install(c, f, it);
                     started++;
                 }
@@ -285,7 +285,7 @@ final class UpdateEngine {
         }
     }
 
-    /** まとめから取り出したファイルの SHA-256 を、manifest の値と照らし合わせる。 */
+    /** パッケージから取り出したファイルの SHA-256 を、manifest の値と照らし合わせる。 */
     private static File download(Context c, Item it) throws Exception {
         MessageDigest md = MessageDigest.getInstance("SHA-256");
         try (InputStream in = new FileInputStream(it.local)) {

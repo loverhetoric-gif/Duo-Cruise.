@@ -57,8 +57,8 @@ data class Iap2IdentificationConfig(
     val vehicleSpeedEnabled: Boolean = false,
     val vehicleStatusCapabilities: Set<Int> = emptySet(),
     /**
-     * Duo Cruise Unlimited Edition: ナビの案内(曲がり角・距離・到着)を受け取る画面として名乗る
-     * (識別情報の項目 30 RouteGuidanceDisplayComponent)。iPhone に断られたら、外して名乗り直す。
+     * Duo Cruise Unlimited Edition: ナビの案内(曲がり角・距離・到着)を受け取る画面として申告する
+     * (識別情報の項目 30 RouteGuidanceDisplayComponent)。iPhone に断られたら、外して申告し直す。
      */
     val routeGuidanceEnabled: Boolean = false,
     /** USB-IF identity used by StartHID; defaults match this app's existing AirPlay HID identity. */
@@ -156,9 +156,9 @@ class Iap2IdentificationClient(private val session: Iap2Session) {
                 IDENTIFICATION_ACCEPTED -> return
                 IDENTIFICATION_REJECTED -> {
                     val rejected = Iap2BodyReader.of(frame).list().mapTo(LinkedHashSet()) { it.id }
-                    // ナビの案内の受け口(任意の項目)だけを断られたら、それを外して名乗り直す。CarPlay そのものは止めない
+                    // ナビ案内の受信コンポーネント(任意の項目)だけを断られたら、それを外して申告し直す。CarPlay そのものは止めない
                     if (current.routeGuidanceEnabled && rejected.isNotEmpty() && rejected.all { it == ROUTE_GUIDANCE_DISPLAY_COMPONENT }) {
-                        android.util.Log.w("DuoCarPlay", "ナビの案内の受け口を断られたので、外して名乗り直します")
+                        android.util.Log.w("DuoCarPlay", "ナビ案内の受信コンポーネントを断られたので、外して申告し直します")
                         current = current.copy(routeGuidanceEnabled = false)
                         session.send(identificationInformation(current), remainingMillis(deadlineNanos))
                         continue

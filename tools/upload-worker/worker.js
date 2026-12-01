@@ -1,4 +1,4 @@
-// 走行の記録(JSONL・動画クリップ)の受け口。Cloudflare Worker + R2。
+// 走行の記録(JSONL・動画クリップ)のエンドポイント。Cloudflare Worker + R2。
 // 機器(Duo Cruise)が SIM から PUT /<key> で送る。Authorization: Bearer <TOKEN> が一致したら R2 に保存。
 //
 // 設定:

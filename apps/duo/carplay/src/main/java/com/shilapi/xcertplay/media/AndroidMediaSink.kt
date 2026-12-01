@@ -838,7 +838,7 @@ private class AudioRenderer(
     private var lastTimestampHeadFrames = 0L
     private var latestOutputLatencyMs: Float? = null
     @Volatile private var mediaMetricsMonitor = mediaMetricsMonitor
-    // 声の見張り(ナビの声・通知音のときだけ)。音の大きさで鳴り始め/鳴り終わりを決める
+    // 音声の監視(ナビの声・通知音のときだけ)。音の大きさで鳴り始め/鳴り終わりを決める
     private val watchVoice = onVoice != null && format.audioType.lowercase().let {
         it != "media" && it != "telephony" && it != "speechrecognition"
     }
@@ -1211,7 +1211,7 @@ private class AudioRenderer(
     }
 
     /**
-     * 声の見張り: この塊の音の大きさ(RMS)で、鳴り始め/鳴り終わりを決めて知らせる。
+     * 音声の監視: この塊の音の大きさ(RMS)で、鳴り始め/鳴り終わりを決めて知らせる。
      * 鳴り始めはすぐ(まだバッファにあり、聞こえる前に YouTube を下げ始められる)。声の頭はふわっと上げる。
      * 鳴り終わりは、その声のいちばん大きい音から VOICE_END_REL(約 -18 dB)より小さい状態が VOICE_HANG_MS 続いたら。
      * 決まった値(約 -46 dBFS)だけで判定していたころは、声のあとも iPhone から小さな音が届き続けて

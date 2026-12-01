@@ -14,7 +14,7 @@ import android.view.ViewGroup;
 import android.view.animation.AccelerateDecelerateInterpolator;
 
 /**
- * DuoActivity の土台。左右2つの枠・操作側の枠線・操作盤を、SplitGeometry の計算どおりに置く。
+ * DuoActivity の基盤。左右2つの枠・操作側の枠線・操作盤を、SplitGeometry の計算どおりに置く。
  * 入れ替えは「置き場所を変えて並べ直す」だけなので、中身(YouTube など)は読み込み直さない。
  */
 final class SplitRoot extends ViewGroup {
@@ -48,7 +48,7 @@ final class SplitRoot extends ViewGroup {
     boolean padScrolling;
     PanelView panel;
     boolean swapped, panelHalf, single;
-    /** 曲がり角の小窓: CarPlay を画面いっぱいに、YouTube を隅の小窓に(pipLeft なら左下)。 */
+    /** 曲がり角のPiP: CarPlay を画面いっぱいに、YouTube を隅のPiPに(pipLeft なら左下)。 */
     private boolean pip, pipLeft;
     /** 並べ方が変わったときの動き。動いている間は、枠を animCar / animTv に置いて変形で見せる。 */
     private ValueAnimator moveAnim;
@@ -120,8 +120,8 @@ final class SplitRoot extends ViewGroup {
         addView(splitLine);
         addView(panel);
         if (cursor != null) { if (cursor.getParent() != null) ((ViewGroup) cursor.getParent()).removeView(cursor); addView(cursor); }
-        // 小窓は影を付けて少し浮かす(高さ pipZ)。高さのある部品は上に描かれるので、小窓より上に出すべき
-        // 部品(枠・案内・光・帯・境目・操作盤・カーソル)はさらに高くする。これらには影を付けない(輪郭なし)。
+        // PiPは影を付けて少し浮かす(高さ pipZ)。高さのあるコンポーネントは上に描かれるので、PiPより上に出すべき
+        // コンポーネント(枠・案内・光・帯・境目・操作盤・カーソル)はさらに高くする。これらには影を付けない(輪郭なし)。
         for (View v : new View[]{frame, hint, turnGlow, modeTag, splitLine, panel, cursor}) {
             if (v == null) continue;
             v.setOutlineProvider(null);
@@ -140,7 +140,7 @@ final class SplitRoot extends ViewGroup {
         updatePipLift();
     }
 
-    /** 小窓のときだけ影を付けて浮かす(並べ方の動きに合わせて、ふわっと)。 */
+    /** PiPのときだけ影を付けて浮かす(並べ方の動きに合わせて、ふわっと)。 */
     private void updatePipLift() {
         if (tv == null) return;
         float z = pip ? pipZ() : 0f;
@@ -160,21 +160,21 @@ final class SplitRoot extends ViewGroup {
     /** 1画面にするか。apply の前に呼ぶ。 */
     void setSingle(boolean v) { single = v; }
 
-    /** 曲がり角の小窓を出す/やめる。apply の前に呼ぶ。 */
+    /** 曲がり角のPiPを出す/やめる。apply の前に呼ぶ。 */
     void setPip(boolean on, boolean left) { pip = on; pipLeft = left; }
 
-    /** 小窓に入れる動画の形(横÷縦。0 なら 16:9)。apply の前に呼ぶ。 */
+    /** PiPに入れる動画の形(横÷縦。0 なら 16:9)。apply の前に呼ぶ。 */
     void setPipAspect(float a) { pipAspect = a; }
     private float pipAspect;
-    /** 本人がコマンダーで動かした小窓の中心(画面に対する割合)。負なら既定の場所(右の空き)。 */
+    /** 本人がコマンダーで動かしたPiPの中心(画面に対する割合)。負なら既定の場所(右の空き)。 */
     private float pipFx = -1f, pipFy = -1f;
     void setPipPos(float fx, float fy) { pipFx = fx; pipFy = fy; }
 
     private int[] pipRect(int w, int h) { return SplitGeometry.pip(w, h, pipLeft, pipAspect, pipFx, pipFy); }
 
     /**
-     * 小窓をコマンダーの上下左右で動かす(dx・dy は -1/0/1)。1回で画面の STEP ぶん。端で止まる。
-     * 動かした後の中心(割合)を返す(保存用)。小窓を出していないときは null。
+     * PiPをコマンダーの上下左右で動かす(dx・dy は -1/0/1)。1回で画面の STEP ぶん。端で止まる。
+     * 動かした後の中心(割合)を返す(保存用)。PiPを出していないときは null。
      */
     float[] nudgePip(int dx, int dy) {
         int w = contentW(), h = contentH();
@@ -197,7 +197,7 @@ final class SplitRoot extends ViewGroup {
     }
     /** コマンダー1回で動く量(画面の幅に対する割合。縦はその 1.5 倍)。 */
     private static final float PIP_STEP = 0.04f;
-    /** 小窓の浮き(影の高さ)と、その上に重ねる部品(枠・案内・帯・操作盤・カーソル)の高さ。 */
+    /** PiPの浮き(影の高さ)と、その上に重ねるコンポーネント(枠・案内・帯・操作盤・カーソル)の高さ。 */
     private float pipZ() { return 14 * dp; }
     private float overlayZ() { return 20 * dp; }
 
@@ -288,14 +288,14 @@ final class SplitRoot extends ViewGroup {
             boolean tgtTv = SplitGeometry.tvOn(es, sw);
             int[] tgt = tgtTv ? tv : car;
             boolean carVis = onScreen(car, w), tvVis = onScreen(tv, w), tgtVis = onScreen(tgt, w);
-            String st = (pp ? "小窓" : sg ? "1画面" : "2画面") + " " + (sw ? "反転" : "通常")
+            String st = (pp ? "PiP" : sg ? "1画面" : "2画面") + " " + (sw ? "反転" : "通常")
                     + " 操作=" + (tgtTv ? "YouTube" : "CarPlay") + (sg || pp ? "" : " YT" + yt + "%");
             java.util.List<String> bad = new java.util.ArrayList<>();
             if (!carVis && !tvVis) bad.add("両方が画面外");
             if (!tgtVis) bad.add("操作対象が画面に見えない(" + (tgtTv ? "YouTube" : "CarPlay") + "が" + SplitGeometry.str(tgt) + ")");
             if (!sameArea(act, tgt)) bad.add("光る枠が操作対象とずれ(光=" + SplitGeometry.str(act) + " 対象=" + SplitGeometry.str(tgt) + ")");
             if (!sg && !pp && yt > 2 && yt < 98 && (!carVis || !tvVis)) bad.add("2画面なのに片方が見えない");
-            if (pp && !(tv[2] - tv[0] < w * 0.5 && car[2] - car[0] >= w * 0.9)) bad.add("小窓の形が変(小窓=" + SplitGeometry.str(tv) + ")");
+            if (pp && !(tv[2] - tv[0] < w * 0.5 && car[2] - car[0] >= w * 0.9)) bad.add("PiPの形が変(PiP=" + SplitGeometry.str(tv) + ")");
             if (bad.isEmpty()) { pass++; }
             else { fail++; r.append("‼ ").append(st).append(" → ").append(String.join("、", bad)).append("\n"); }
         }
@@ -325,7 +325,7 @@ final class SplitRoot extends ViewGroup {
         this.side = side;
         this.panelHalf = panelHalf;
         this.ytPct = ytPct;
-        // 並べ方の形(1画面・小窓・1画面で出す側)が変わったら、前の位置から動かす。比率だけの変化は呼び手が動かす
+        // 並べ方の形(1画面・PiP・1画面で出す側)が変わったら、前の位置から動かす。比率だけの変化は呼び手が動かす
         String shape = single + "," + pip + "," + (single && !pip ? tvShown() : "");
         int w = contentW(), h = contentH();
         // レール(全画面)の出入りも形の変化として扱い、同じ慣性モーションで動かす(rails は shape 文字列に
@@ -346,13 +346,13 @@ final class SplitRoot extends ViewGroup {
     /**
      * 枠を前の位置 (fc, fv) から新しい位置 (tc, tv) へ、慣性のある動き(Motion)で運ぶ。
      * 動く間は、各枠を「前と新しい位置の広い方」に置き、移動と拡大縮小(変形)だけで見せる(中身を描き直させない)。
-     * CarPlay は伸び縮みさせず移動だけ(絵がゆがむため。小窓へは上の YouTube が縮んで、下の CarPlay が現れる)。
+     * CarPlay は伸び縮みさせず移動だけ(絵がゆがむため。PiPへは上の YouTube が縮んで、下の CarPlay が現れる)。
      * flip(1画面で出す側の切り替え)はシャッフル: 出ていく側は縮みながら右の外へ、入る側は左の奥から手前へ。
      */
     private void move(int[] fc, int[] tc, int[] fv, int[] tv2, int w, boolean flip, boolean toPip, boolean fromPip) {
         if (moveAnim != null) moveAnim.cancel();
         boolean carIn = fc[0] >= w && tc[0] < w, tvIn = fv[0] >= w && tv2[0] < w;
-        // 小窓へ: CarPlay は最初から画面いっぱいに下にいて、縮む YouTube の下から現れる。小窓から戻る: 広がる YouTube に隠れるまで動かない
+        // PiPへ: CarPlay は最初から画面いっぱいに下にいて、縮む YouTube の下から現れる。PiPから戻る: 広がる YouTube に隠れるまで動かない
         if (toPip && carIn) fc = tc;
         if (fromPip && tc[0] >= w) tc = fc;
         if (flip) {
@@ -537,7 +537,7 @@ final class SplitRoot extends ViewGroup {
         layoutTo(splitLine, new int[]{0, 0, w, h});
         splitLine.invalidate();
         // 案内は YouTube の枠の右上。枠が画面の外(1画面で地図だけ)なら、画面の右上
-        int[] at = pip || v[0] >= w || v[2] <= 0 ? new int[]{0, 0, w, h} : v; // 小窓のときは画面の右上
+        int[] at = pip || v[0] >= w || v[2] <= 0 ? new int[]{0, 0, w, h} : v; // PiPのときは画面の右上
         int m = Math.round(16 * dp), hw = hint.getMeasuredWidth(), hh = hint.getMeasuredHeight();
         layoutTo(hint, new int[]{at[2] - m - hw, at[1] + m, at[2] - m, at[1] + m + hh});
         if (panel != null) layoutTo(panel, SplitGeometry.panel(w, h, panelHalf && !single, side));

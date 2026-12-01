@@ -13,8 +13,8 @@ import com.yuki.duocruise.carplay.Route;
 import com.yuki.duocruise.main.tv.TvPane;
 
 /**
- * 左右の部品を用意する。左＝B の CarPlayPane、右＝D の TvPane を、DuoActivity から同じ形(Pane)で扱えるようにする。
- * 部品を作れなかったときだけ、理由を出す枠(Broken)を置く(画面全体が落ちないように)。
+ * 左右のコンポーネントを用意する。左＝B の CarPlayPane、右＝D の TvPane を、DuoActivity から同じ形(Pane)で扱えるようにする。
+ * コンポーネントを作れなかったときだけ、理由を出す枠(Broken)を置く(画面全体が落ちないように)。
  */
 final class Panes {
     private Panes() {}
@@ -33,7 +33,7 @@ final class Panes {
                 @Override public void onRecord(String kind, String text) {
                     // iPhone からの命令は走行記録にだけ(数が多いので画面の記録には出さない)
                     if (com.yuki.duocruise.carplay.CarPlayPane.KIND_CAR_CMD.equals(kind)) { Trace.event("car-cmd", text); return; }
-                    // 通信の道(iPhone の IP・こちらの IP・口・CarPlay 用の Wi-Fi・描く範囲)は接続の記録へだけ
+                    // 通信経路(iPhone の IP・こちらの IP・ポート・CarPlay 用の Wi-Fi・描く範囲)は接続の記録へだけ
                     if (com.yuki.duocruise.carplay.CarPlayPane.KIND_CONN.equals(kind)) { ConnLog.carNet(text); return; }
                     if ("error".equals(kind)) ConnLog.event("carplay", "error", "text", text);
                     DuoLog.local(kind, "CarPlay: " + text);
@@ -52,7 +52,7 @@ final class Panes {
                     DuoActivity.carVoice(audioType, speaking, inMs, detail);
                 }
 
-                /** ナビの案内(Duo Cruise Unlimited Edition だけ。リリース版では届かない)。 */
+                /** ナビの案内(Duo Cruise Unlimited Edition だけ。リリースビルドでは届かない)。 */
                 @Override public void onRoute(Route route) {
                     DuoActivity.carRoute(route);
                 }
@@ -64,7 +64,7 @@ final class Panes {
                 }
             }, BuildConfig.UNLIMITED, Store.rightHand(a)));
         } catch (Throwable t) {
-            DuoLog.error("CarPlay の部品を作れません: " + DuoLog.why(t));
+            DuoLog.error("CarPlay のコンポーネントを作れません: " + DuoLog.why(t));
             return new Broken(a, "CarPlay", DuoLog.why(t));
         }
     }
@@ -73,7 +73,7 @@ final class Panes {
         try {
             return new Tv(new TvPane(a));
         } catch (Throwable t) {
-            DuoLog.error("YouTube の部品を作れません: " + DuoLog.why(t));
+            DuoLog.error("YouTube のコンポーネントを作れません: " + DuoLog.why(t));
             return new Broken(a, "YouTube", DuoLog.why(t));
         }
     }
@@ -121,7 +121,7 @@ final class Panes {
         @Override public boolean real() { return true; }
     }
 
-    /** 右: TV 版 YouTube。作った時点で読み込みを始める。後ろに回っても再生は止めない。 */
+    /** 右: TV 向け YouTube。作った時点で読み込みを始める。後ろに回っても再生は止めない。 */
     private static final class Tv implements Pane {
         private final TvPane p;
         Tv(TvPane p) { this.p = p; }
@@ -149,7 +149,7 @@ final class Panes {
         @Override public boolean real() { return true; }
     }
 
-    /** 部品を作れなかったとき、その枠に理由を出す。 */
+    /** コンポーネントを作れなかったとき、その枠に理由を出す。 */
     private static final class Broken implements Pane {
         private final TextView v;
         private final String name, why;
@@ -173,7 +173,7 @@ final class Panes {
         @Override public boolean onKey(KeyEvent e) { return false; }
         @Override public boolean onGenericMotion(MotionEvent e) { return false; }
         @Override public String status() { return "作れません: " + why; }
-        @Override public String command(String cmd) { return name + " の部品がありません"; }
+        @Override public String command(String cmd) { return name + " のコンポーネントがありません"; }
         @Override public String name() { return name; }
         @Override public boolean real() { return false; }
     }

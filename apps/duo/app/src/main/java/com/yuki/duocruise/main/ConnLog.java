@@ -21,16 +21,16 @@ import java.util.Locale;
  * 走行の記録(Trace)の on/off とも、画面(DuoActivity)が開いているかとも関係なく、機器の起動から残し続ける。
  *
  *   置き場所: Android/data/com.yuki.duocruise.main/files/connlog/yyyyMMdd.jsonl(1 日 1 ファイル)
- *   吸い出し: python3 tools/connlog.py pull(Mac。1 日の流れの一覧も同じ道具で出す)
+ *   吸い出し: python3 tools/connlog.py pull(Mac。1 日の流れの一覧も同じツールで出す)
  *
  * ・1 行 1 件の JSON。{"t":時刻,"up":起動からのミリ秒,"cat":分類,"ev":出来事, ...中身}
- *   cat = carplay / youtube / wifi / net / ap / bt / sys / snap(30 秒ごとの今の状態のまとめ)
+ *   cat = carplay / youtube / wifi / net / ap / bt / sys / snap(30 秒ごとの今の状態のスナップショット)
  * ・1 行ごとに fsync まで行う(電源が突然切れても直前の行まで残す)。書けなかった行は覚えておき、次に書くときに先に書く
  * ・保存は 90 日。全部で 200MB を超えたら古い日から消す
  * ・書き込みはすべて専用のスレッドで行い、本体(画面・CarPlay)を待たせない。落ちる瞬間の 1 行(crash)だけはその場で書く
  *
  * 状態(CarPlay・YouTube)は、画面の側(DuoActivity・Panes・TvPane)が変わった瞬間に set して、ここが変化を見て 1 行にする。
- * Wi-Fi・Bluetooth・起動と終了は常駐サービス(ConnLogService)が見張る。
+ * Wi-Fi・Bluetooth・起動と終了は常駐サービス(ConnLogService)が監視する。
  */
 public final class ConnLog {
     static final String DIR = "connlog";
@@ -50,7 +50,7 @@ public final class ConnLog {
 
     private ConnLog() {}
 
-    /** 何度呼んでもよい(常駐サービス・画面・落ちたときの受け口から)。 */
+    /** 何度呼んでもよい(常駐サービス・画面・クラッシュ時のハンドラから)。 */
     public static synchronized void init(Context c) {
         if (app != null) return;
         app = c.getApplicationContext();
@@ -233,8 +233,8 @@ public final class ConnLog {
     }
 
     /**
-     * CarPlay の部品からの通信の知らせ(CarPlayPane.KIND_CONN。タブ区切りの 名前=値)。
-     * ev=session-up(iPhone の IP・こちらの IP・通信の口)/ session-down / hotspot(CarPlay 用の Wi-Fi)/ area(描く範囲の幅)
+     * CarPlay のコンポーネントからの通信の知らせ(CarPlayPane.KIND_CONN。タブ区切りの 名前=値)。
+     * ev=session-up(iPhone の IP・こちらの IP・通信ポート)/ session-down / hotspot(CarPlay 用の Wi-Fi)/ area(描く範囲の幅)
      */
     static void carNet(String text) {
         String[] parts = text.split("\t");
@@ -257,7 +257,7 @@ public final class ConnLog {
         event("carplay", ev, Arrays.copyOf(kv, n));
     }
 
-    /** CarPlay の通信の道(いまの iPhone・こちらの IP・口・CarPlay 用の Wi-Fi)。 */
+    /** CarPlay の通信経路(いまの iPhone・こちらの IP・ポート・CarPlay 用の Wi-Fi)。 */
     private static String path() {
         return "iphone=" + carIphone + " local=" + carLocal + " iface=" + carIface + " hotspot=" + carHotspot;
     }
@@ -283,7 +283,7 @@ public final class ConnLog {
         return o;
     }
 
-    // ───────── YouTube(TV 版)の状態 ─────────
+    // ───────── YouTube(TV 向け)の状態 ─────────
 
     private static volatile String ytState = "画面なし", ytRes, ytErr;
     private static volatile float ytDuck = 1f;

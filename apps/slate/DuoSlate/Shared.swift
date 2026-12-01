@@ -25,7 +25,7 @@ struct Palette {
                        glow: base.glow, dark: dark, neon: neon)
     }
 
-    /// アイコン(白地版)の色: 朱 → オレンジ → 桃 → 淡い水色 → 空色 → 青。
+    /// アイコン(白地バージョン)の色: 朱 → オレンジ → 桃 → 淡い水色 → 空色 → 青。
     static let iconFlow: [Color] = [
         Color(red: 0.94, green: 0.41, blue: 0.29), Color(red: 0.99, green: 0.55, blue: 0.33),
         Color(red: 1.00, green: 0.71, blue: 0.43), Color(red: 0.59, green: 0.82, blue: 1.00),
@@ -40,7 +40,7 @@ struct Palette {
                               icon: Color(white: 0.85), glow: .white, dark: true)
 }
 
-/// 画面(窓)の角の丸み(pt)。iPhone は公開の方法では読めないため、画面の幅から近い値を選ぶ。Mac の窓は小さめ。
+/// 画面(ウィンドウ)の角の丸み(pt)。iPhone は公開の方法では読めないため、画面の幅から近い値を選ぶ。Mac のウィンドウは小さめ。
 enum Screen {
     @MainActor static var cornerRadius: CGFloat {
         #if os(iOS)
@@ -146,7 +146,7 @@ enum PadTone: String, CaseIterable, Identifiable {
         case .mist: return Color(red: 0.875, green: 0.885, blue: 0.905)    // わずかに青い灰(霧)
         case .black: return Color(white: 0.055)
         case .sumi: return Color(red: 0.075, green: 0.080, blue: 0.095)    // 青みのある深い墨
-        case .slate: return Color(red: 0.115, green: 0.120, blue: 0.135)   // 一段明るい石板
+        case .slate: return Color(red: 0.115, green: 0.120, blue: 0.135)   // ワントーン明るい石板
         }
     }
     /// 縁の線と、押したときの地(面から少しだけずらす)。

@@ -11,7 +11,7 @@ import com.yuki.duocruise.carplay.MfiProbe;
 import java.util.List;
 
 /**
- * 記録シートの「指示」の受け口。更新アプリがブロードキャスト com.yuki.duocruise.COMMAND(extra command)で届ける。
+ * 記録シートの「指示」のレシーバー。更新アプリがブロードキャスト com.yuki.duocruise.COMMAND(extra command)で届ける。
  * 送れるのは同じ署名のアプリだけ(マニフェストで com.yuki.duocruise.permission.LOG を要求)。結果は kind=result で返す。
  *
  * 指示(先頭の「com.yuki.duocruise.main:」は有っても無くてもよい):

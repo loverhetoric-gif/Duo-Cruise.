@@ -96,7 +96,7 @@ class LocalOnlyHotspotManager(context: Context) : WirelessHotspotManager {
             }
 
             // Duo Cruise: Android は普通のアプリにチャンネルを教えない(0 = 自動)。iPhone に 0 を渡すと
-            // CarPlay 用の Wi-Fi につなぎに来なかったため、口の実際の周波数を Linux から読んで渡す。
+            // CarPlay 用の Wi-Fi につなぎに来なかったため、インターフェースの実際の周波数を Linux から読んで渡す。
             val frequencyMHz = apInterface?.name?.let { com.yuki.duocruise.carplay.WifiFrequency.frequencyMHz(it) }
             val channel = if (configuration.channel > 0) configuration.channel
                 else frequencyMHz?.let { com.yuki.duocruise.carplay.WifiFrequency.channelOf(it) } ?: configuration.channel
@@ -427,8 +427,8 @@ class LocalOnlyHotspotManager(context: Context) : WirelessHotspotManager {
                 }
             }
         }
-        // Duo Cruise: OTTO では SIM の口(rmnet_data0)や Bluetooth の口(bt-pan)を選んでしまった。
-        // アクセスポイントは必ず Wi-Fi の口(wlan* など)なので、それ以外は候補にしない(見つかるまで待つ)。
+        // Duo Cruise: OTTO では SIM のインターフェース(rmnet_data0)や Bluetooth のインターフェース(bt-pan)を選んでしまった。
+        // アクセスポイントは必ず Wi-Fi のインターフェース(wlan* など)なので、それ以外は候補にしない(見つかるまで待つ)。
         val wifiLike = Regex("^(wlan|swlan|softap|ap)\\d+$")
         candidates.firstOrNull { it.name !in preStartInterfaces && wifiLike.matches(it.name) && it.hotspotAddress() != null }
             ?.let { return it }

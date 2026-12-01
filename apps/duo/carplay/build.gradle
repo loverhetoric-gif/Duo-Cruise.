@@ -1,5 +1,5 @@
 // 自作 CarPlay。xcertplay (https://github.com/shilapi/xcertplay, GPL-3.0) の shared を取り込んだもの。
-// 取り込んだ版と変更点は carplay/README.md を参照。
+// 取り込んだバージョンと変更点は carplay/README.md を参照。
 plugins { alias(libs.plugins.android.library) }
 android {
     namespace = 'com.shilapi.xcertplay.shared'

@@ -35,8 +35,8 @@ import java.util.Locale;
  * 記録シート(本人の Google Apps Script)との行き来。
  * ・自分と自作アプリの記録を端末に溜め、まとめて HTTPS で送る(ネットが無い間は溜めるだけ・上限あり)
  * ・数分ごとに「指示」を取りに行き、Diag に渡す
- * ・合言葉は初回に乱数で作って端末内に保存し、送信に付ける(画面・記録には出さない)
- * 受け口の URL はビルド時に remote.properties から入る。空なら送らずに溜めるだけ。
+ * ・トークンは初回に乱数で作って端末内に保存し、送信に付ける(画面・記録には出さない)
+ * エンドポイントの URL はビルド時に remote.properties から入る。空なら送らずに溜めるだけ。
  */
 final class Remote {
     static final String URL_ = BuildConfig.LOG_URL;
@@ -216,7 +216,7 @@ final class Remote {
         while (queue.size() > MAX_ITEMS || queueBytes > MAX_BYTES) queueBytes -= queue.remove(0).toString().length();
     }
 
-    // ---------- 合言葉 ----------
+    // ---------- トークン ----------
 
     /** 初回に乱数で作る。値は端末内(アプリ専用の領域)にだけ置き、画面や記録には出さない。 */
     static synchronized String token() {
@@ -237,7 +237,7 @@ final class Remote {
 
     private static String clock() { return new SimpleDateFormat("MM/dd HH:mm:ss", Locale.JAPAN).format(new Date()); }
 
-    /** 溜めた分をまとめて送る(この呼び出しは送信用の糸の中だけ)。 */
+    /** 溜めた分をまとめて送る(この呼び出しは送信用のスレッドの中だけ)。 */
     private static void flushNow() throws Exception {
         if (!configured()) return;
         for (int round = 0; round < 20; round++) {
@@ -282,7 +282,7 @@ final class Remote {
             }
             if (!res.optBoolean("ok", false)) {
                 String err = res.optString("error", "?");
-                lastSend = clock() + ("token".equals(err) ? " 受け口に断られました(合言葉が違います)" : " 受け口でエラー: " + err);
+                lastSend = clock() + ("token".equals(err) ? " エンドポイントに断られました(トークンが違います)" : " エンドポイントでエラー: " + err);
                 return;
             }
             synchronized (Remote.class) {
@@ -310,7 +310,7 @@ final class Remote {
             return;
         }
         if (!res.optBoolean("ok", false)) {
-            lastPoll = clock() + " 受け口に断られました(" + res.optString("error", "?") + ")";
+            lastPoll = clock() + " エンドポイントに断られました(" + res.optString("error", "?") + ")";
             return;
         }
         JSONArray cmds = res.optJSONArray("commands");

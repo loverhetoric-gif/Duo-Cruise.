@@ -65,7 +65,7 @@ internal class CarPlayNetworkCheck(private val context: Context) {
     }
 
     /**
-     * CarPlay の映像の口([port])を、ほかのアプリが先に使っていないか。
+     * CarPlay の映像のポート([port])を、ほかのアプリが先に使っていないか。
      * 使われていると、iPhone が Wi-Fi に移った後に「bind failed: EADDRINUSE」で止まる
      * (2026-10-28 実機：AirPlay 受信アプリ com.yuki.duocruise.airplay が 7000 番を使っていた)。
      */

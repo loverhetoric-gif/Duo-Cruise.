@@ -42,11 +42,11 @@ final class DriveWatch implements LocationListener {
 
     DriveWatch(Context c, Listener l) { this.c = c.getApplicationContext(); this.l = l; }
 
-    /** 位置の権限があれば見張りを始める。無ければ昼夜だけ(大阪の位置で)。 */
+    /** 位置の権限があれば監視を始める。無ければ昼夜だけ(大阪の位置で)。 */
     void start() {
         checkSun();
         if (c.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            DuoLog.log("運転の見張り: 位置の権限が無いので、止まった・駐車の切り替えは使えません");
+            DuoLog.log("運転状態の監視: 位置の権限が無いので、止まった・駐車の切り替えは使えません");
             return;
         }
         lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
@@ -56,8 +56,8 @@ final class DriveWatch implements LocationListener {
             }
             Location k = lm.getLastKnownLocation("fused");
             if (k != null) { lat = k.getLatitude(); lon = k.getLongitude(); checkSun(); }
-            DuoLog.log("運転の見張りを始めました");
-        } catch (Throwable t) { DuoLog.error("運転の見張りを始められません: " + DuoLog.why(t)); }
+            DuoLog.log("運転状態の監視を始めました");
+        } catch (Throwable t) { DuoLog.error("運転状態の監視を始められません: " + DuoLog.why(t)); }
     }
 
     void stop() {

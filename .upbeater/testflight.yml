@@ -1,7 +1,7 @@
-# Duo Slate（apps/slate）の iPhone 版を署名して組み立て、TestFlight へ送る。手動実行の時だけ動かす。
+# Duo Slate（apps/slate）の iPhone 向けを署名してビルド、TestFlight へ送る。手動実行の時だけ動かす。
 # - アプリの ID は今までと同じ（com.yuki.duocruise.pad）。TestFlight から入れても、今のアプリを上書きする形で入り、設定は残る
-# - apps/ の中は変えない（Android 版を車へ配る仕組みに影響しないようにするため）。
-#   輸出コンプライアンスの答え（標準の暗号だけを使う）は、組み立ての時に作る Info.plist にだけ書き足す
+# - apps/ の中は変えない（Android 向けを車へ配る仕組みに影響しないようにするため）。
+#   輸出コンプライアンスの答え（標準の暗号だけを使う）は、ビルドの時に作る Info.plist にだけ書き足す
 # - 署名と送信には App Store Connect API のパス（Upbeater TestFlight Admin）を使う。.p8 ファイルはこの Mac の
 #   ~/.appstoreconnect/private_keys/ にだけ置き、リポジトリには入れない
 name: testflight
@@ -14,7 +14,7 @@ jobs:
     timeout: 60
     steps:
       - uses: checkout
-      - name: 署名して組み立て、TestFlight へ送る
+      - name: 署名してビルド、TestFlight へ送る
         working-directory: apps/slate
         run: |
           set -euo pipefail
@@ -29,7 +29,7 @@ jobs:
           # ビルド番号は送るたびに増やす必要があるため、日時（UTC）を使う
           BUILD_NUMBER=$(date -u +%Y%m%d%H%M)
           echo "ビルド番号：$BUILD_NUMBER"
-          # 作られる Info.plist は版番号を「1」と直に書くため、ここで今回のビルド番号に書き換える
+          # 作られる Info.plist はバージョン番号を「1」と直に書くため、ここで今回のビルド番号に書き換える
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" DuoSlate/Info.plist
           OUT="$PWD/build/testflight"
           rm -rf "$OUT" && mkdir -p "$OUT"
@@ -53,7 +53,7 @@ jobs:
             "${AUTH[@]}" archive > "$OUT/archive.log" 2>&1 || ok=$?
           grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" "$OUT/archive.log" | sort -u | head -n 60 || true
           [ $ok -eq 0 ] || exit $ok
-          echo "組み立てが終わりました。TestFlight へ送ります"
+          echo "ビルドが終わりました。TestFlight へ送ります"
           xcodebuild -exportArchive -archivePath "$OUT/DuoSlate.xcarchive" \
             -exportOptionsPlist "$OUT/ExportOptions.plist" -exportPath "$OUT/export" \
             "${AUTH[@]}" > "$OUT/export.log" 2>&1 || ok=$?

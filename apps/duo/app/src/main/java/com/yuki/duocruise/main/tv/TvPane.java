@@ -43,7 +43,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * 右(または左)の枠に置く TV 版 YouTube(youtube.com/tv を WebView で TV として開く)。
+ * 右(または左)の枠に置く TV 向け YouTube(youtube.com/tv を WebView で TV として開く)。
  *
  * <p>約束の API:{@code TvPane(Activity)}、{@link #view()}、{@link #onKey(KeyEvent)}、{@link #onResume()}、
  * {@link #onPause()}、{@link #destroy()}、{@link #status()}。追加で {@link #command(String)}(記録シートの指示用)。
@@ -54,7 +54,7 @@ public final class TvPane {
     public static final String TV_URL = "https://www.youtube.com/tv";
     public static final String FRIENDLY_NAME = "Duo Cruise";
 
-    /** YouTube に TV として見せる名乗り(3種)。どれが通るかは実機で決める。 */
+    /** YouTube に TV として見せる UA(3種)。どれが通るかは実機で決める。 */
     static final String[] UA_NAMES = {"Tizen", "Cobalt", "AndroidTV"};
 
     private static final long COOKIE_FLUSH_MS = 30_000;
@@ -99,7 +99,7 @@ public final class TvPane {
         root.setBackgroundColor(Color.BLACK);
         buildWebView();
         web.loadUrl(startUrl());
-        TvLog.state(app, "TV 枠を作成: 名乗り=" + UA_NAMES[uaIndex] + " WebView=" + webViewVersion());
+        TvLog.state(app, "TV 枠を作成: UA=" + UA_NAMES[uaIndex] + " WebView=" + webViewVersion());
         main.postDelayed(cookieFlusher, COOKIE_FLUSH_MS);
         main.postDelayed(poller, POLL_MS);
         new Thread(this::probeJavaSide, "duo-tv-probe").start();
@@ -113,7 +113,7 @@ public final class TvPane {
     /** コマンダーのキーを YouTube へ。届けたら true。戻る=Esc、決定=Enter、上下左右=矢印。 */
     public boolean onKey(KeyEvent e) {
         if (web == null || destroyed) return false;
-        // 再生・一時停止のキー(ステアリング等)は、TV 版がキーとして受けないので、動画を直接操作する
+        // 再生・一時停止のキー(ステアリング等)は、TV 向けがキーとして受けないので、動画を直接操作する
         switch (e.getKeyCode()) {
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: case KeyEvent.KEYCODE_HEADSETHOOK:
                 if (e.getAction() == KeyEvent.ACTION_UP) web.evaluateJavascript(
@@ -127,7 +127,7 @@ public final class TvPane {
                 return true;
             default: break;
         }
-        // 再生中の戻る: TV 版は操作の表示(再生バー)が出ていると 1 回目は表示を消すだけで、戻らなかった(2026-10-29)。
+        // 再生中の戻る: TV 向けは操作の表示(再生バー)が出ていると 1 回目は表示を消すだけで、戻らなかった(2026-10-29)。
         // Esc を送り、まだ再生の画面(#/watch)なら 0.45 秒おきに最大 3 回まで送り直す(1 回の戻るで一覧へ)
         if (e.getKeyCode() == KeyEvent.KEYCODE_BACK) {
             if (e.getAction() == KeyEvent.ACTION_UP) back();
@@ -135,7 +135,7 @@ public final class TvPane {
         }
         KeyEvent k = translate(e);
         if (k == null) return false;
-        // 操作すると TV 版の操作の表示が出るので、アンビエントを 6 秒止める(表示を隠さない)
+        // 操作すると TV 向けの操作の表示が出るので、アンビエントを 6 秒止める(表示を隠さない)
         if (e.getAction() == KeyEvent.ACTION_DOWN) web.evaluateJavascript("if(window.__duoAmb)__duoAmb.hold=Date.now()+6000", null);
         if (!web.hasFocus()) web.requestFocus();
         web.dispatchKeyEvent(k);
@@ -167,7 +167,7 @@ public final class TvPane {
     }
 
     /**
-     * TV 版 YouTube の「戻る」。再生中(/watch)は操作の表示が出ていると 1 回目で戻らないので、
+     * TV 向け YouTube の「戻る」。再生中(/watch)は操作の表示が出ていると 1 回目で戻らないので、
      * 一覧へ戻るまで 0.45 秒おきに最大 3 回 Esc を送り直す。ハードの戻るキーとコマンダー割り当ての両方から使う。
      */
     public void back() {
@@ -179,7 +179,7 @@ public final class TvPane {
         });
     }
 
-    /** Esc を 1 回(TV 版の「戻る」)。 */
+    /** Esc を 1 回(TV 向けの「戻る」)。 */
     private void escape() {
         if (web == null || destroyed) return;
         long t = SystemClock.uptimeMillis();
@@ -196,7 +196,7 @@ public final class TvPane {
         web.dispatchKeyEvent(new KeyEvent(t, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0));
     }
 
-    // 2本指スクロール: TV 版は矢印キーで項目を移動する(指でのスクロールは効かない)
+    // 2本指スクロール: TV 向けは矢印キーで項目を移動する(指でのスクロールは効かない)
     private float scrollAccX, scrollAccY;
     private static final float SCROLL_NOTCH = 36f;
 
@@ -243,7 +243,7 @@ public final class TvPane {
 
     /** 今の状態(1行)。 */
     public String status() {
-        return "TV: 名乗り=" + UA_NAMES[uaIndex] + " 読込=" + loadState + " URL=" + shortUrl(lastUrl)
+        return "TV: UA=" + UA_NAMES[uaIndex] + " 読込=" + loadState + " URL=" + shortUrl(lastUrl)
                 + (playState.isEmpty() ? "" : " 再生=" + playState)
                 + " | " + (dial == null ? "DIAL 未起動" : dial.status())
                 + (probeJava.isEmpty() ? "" : " | 端末=" + probeJava)
@@ -252,7 +252,7 @@ public final class TvPane {
 
     /**
      * 記録シートの指示(「com.yuki.duocruise.main:tv-…」)を受ける。結果は kind=result でも送る。
-     * tv-status / tv-ua(一覧) / tv-ua:0〜2(名乗りを変えて読み直す) / tv-reload / tv-home / tv-probe / tv-dial-restart
+     * tv-status / tv-ua(一覧) / tv-ua:0〜2(UA を変えて読み直す) / tv-reload / tv-home / tv-probe / tv-dial-restart
      */
     public String command(String cmd) {
         String c = cmd == null ? "" : cmd.trim();
@@ -260,7 +260,7 @@ public final class TvPane {
         if (c.equals("tv-status")) {
             r = status();
         } else if (c.equals("tv-ua")) {
-            StringBuilder b = new StringBuilder("名乗り: 今=" + uaIndex + "(" + UA_NAMES[uaIndex] + ")");
+            StringBuilder b = new StringBuilder("UA: 今=" + uaIndex + "(" + UA_NAMES[uaIndex] + ")");
             for (int i = 0; i < UA_NAMES.length; i++) b.append(" / ").append(i).append('=').append(UA_NAMES[i]);
             r = b.toString();
         } else if (c.startsWith("tv-ua:")) {
@@ -269,7 +269,7 @@ public final class TvPane {
                 if (i < 0 || i >= UA_NAMES.length) throw new NumberFormatException();
                 setUa(i, true);
                 uaAutoTries = UA_NAMES.length; // 手で選んだら自動の切り替えはしない
-                r = "名乗りを " + UA_NAMES[i] + " にして読み直します";
+                r = "UA を " + UA_NAMES[i] + " にして読み直します";
             } catch (NumberFormatException e) {
                 r = "番号は 0〜" + (UA_NAMES.length - 1);
             }
@@ -281,7 +281,7 @@ public final class TvPane {
             r = "読み直します";
         } else if (c.equals("tv-home")) {
             if (web != null) web.loadUrl(TV_URL);
-            r = "TV 版のホームを開きます";
+            r = "TV 向けのホームを開きます";
         } else if (c.equals("tv-probe")) {
             probeWebSide();
             new Thread(this::probeJavaSide, "duo-tv-probe").start();
@@ -354,17 +354,17 @@ public final class TvPane {
             if (v != web) return;
             lastUrl = url == null ? "" : url;
             boolean onTv = isTvUrl(lastUrl);
-            loadState = onTv ? "TV版" : "TV版でない";
-            TvLog.state(app, "読み込み完了: 名乗り=" + UA_NAMES[uaIndex] + " URL=" + shortUrl(lastUrl) + (onTv ? "" : " (TV版から外れた)"));
+            loadState = onTv ? "TV 向け" : "TV 向けでない";
+            TvLog.state(app, "読み込み完了: UA=" + UA_NAMES[uaIndex] + " URL=" + shortUrl(lastUrl) + (onTv ? "" : " (TV 向けから外れた)"));
             flushCookies();
             if (onTv) {
                 if (prefs.getInt("ua", -1) != uaIndex) prefs.edit().putInt("ua", uaIndex).apply();
                 main.postDelayed(TvPane.this::probeWebSide, 4000);
             } else if (isBrowserYouTube(lastUrl) && uaAutoTries < UA_NAMES.length - 1) {
-                // ブラウザと判定されて普通の YouTube に飛ばされた → 次の名乗りで試す
+                // ブラウザと判定されて普通の YouTube に飛ばされた → 次の UA で試す
                 uaAutoTries++;
                 int next = (uaIndex + 1) % UA_NAMES.length;
-                TvLog.error(app, "TV版から外された(名乗り=" + UA_NAMES[uaIndex] + ")。次は " + UA_NAMES[next] + " で試します");
+                TvLog.error(app, "TV 向けから外された(UA=" + UA_NAMES[uaIndex] + ")。次は " + UA_NAMES[next] + " で試します");
                 setUa(next, true);
             }
         }
@@ -426,14 +426,14 @@ public final class TvPane {
         }
     }
 
-    // ---------------- 名乗り(UA) ----------------
+    // ---------------- ユーザーエージェント(UA) ----------------
 
     private void setUa(int i, boolean reload) {
         uaIndex = i;
         prefs.edit().putInt("ua", i).apply();
         if (web == null) return;
         web.getSettings().setUserAgentString(uaString(i));
-        TvLog.state(app, "名乗りを " + UA_NAMES[i] + " に変更");
+        TvLog.state(app, "UA を " + UA_NAMES[i] + " に変更");
         if (reload) web.loadUrl(TV_URL);
     }
 
@@ -471,7 +471,7 @@ public final class TvPane {
         }
     }
 
-    /** ブラウザ向けの YouTube(TV 版から飛ばされた先)。同意画面などは含めない。 */
+    /** ブラウザ向けの YouTube(TV 向けから飛ばされた先)。同意画面などは含めない。 */
     static boolean isBrowserYouTube(String url) {
         try {
             String h = Uri.parse(url).getHost();
@@ -516,7 +516,7 @@ public final class TvPane {
         return new KeyEvent(e.getDownTime(), SystemClock.uptimeMillis(), e.getAction(), code, e.getRepeatCount(), e.getMetaState());
     }
 
-    // ---------------- Cookie・状態の見回り ----------------
+    // ---------------- Cookie・状態の定期チェック ----------------
 
     private void flushCookies() {
         try { CookieManager.getInstance().flush(); } catch (Exception ignored) { }
@@ -917,7 +917,7 @@ public final class TvPane {
         multicastLock = null;
     }
 
-    /** iPhone から送られてきた依頼(pairingCode など)で TV 版を開き直す。 */
+    /** iPhone から送られてきた依頼(pairingCode など)で TV 向けを開き直す。 */
     private void launchFromPhone(String query, String from) {
         if (web == null || destroyed) return;
         DialServer d = dial;
@@ -926,7 +926,7 @@ public final class TvPane {
             url += (query.isEmpty() ? "?" : "&") + "additionalDataUrl="
                     + Uri.encode("http://localhost:" + d.httpPort() + "/apps/YouTube/dial_data");
         }
-        TvLog.state(app, "iPhone から送信を受けました: " + from + " → TV版を開き直します");
+        TvLog.state(app, "iPhone から送信を受けました: " + from + " → TV 向けを開き直します");
         web.loadUrl(url);
     }
 

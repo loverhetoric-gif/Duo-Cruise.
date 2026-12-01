@@ -19,9 +19,9 @@ import java.util.concurrent.Executors;
 
 /**
  * 自分のアプリを更新している数分間だけ、インストール確認の肯定ボタンを押す。
- * 指示「updater:play-install」から数分間だけ、Play ストアの窓の「インストール」を押す。
+ * 指示「updater:play-install」から数分間だけ、Play ストアのウィンドウの「インストール」を押す。
  * あわせて、指示「updater:screenshot」のときに今の画面を1枚撮る(Android 11 以上)、
- * 指示「updater:state」のときに窓の並び(位置と大きさ)を読む。それ以外では何もしない。
+ * 指示「updater:state」のときにウィンドウの並び(位置と大きさ)を読む。それ以外では何もしない。
  */
 public class ConfirmClickService extends AccessibilityService {
     private static final String[] OK = {"更新", "インストール", "Update", "Install", "続行", "Continue"};
@@ -84,8 +84,8 @@ public class ConfirmClickService extends AccessibilityService {
 
     /**
      * インストール確認の肯定ボタンを探して押す。押したら true。
-     * 「操作中の窓」だけを見ると、Duo Cruise(ホーム)が前にいるとき後ろの確認画面を見つけられなかったため、
-     * 窓をすべて見て、インストーラーの窓の中から探す(2026-10-27)。
+     * 「操作中のウィンドウ」だけを見ると、Duo Cruise(ホーム)が前にいるとき後ろの確認画面を見つけられなかったため、
+     * ウィンドウをすべて見て、インストーラーのウィンドウの中から探す(2026-10-27)。
      */
     private boolean pressConfirm() {
         java.util.List<AccessibilityNodeInfo> roots = new java.util.ArrayList<>();
@@ -96,7 +96,7 @@ public class ConfirmClickService extends AccessibilityService {
             }
         } catch (Throwable ignored) {}
         AccessibilityNodeInfo active = getRootInActiveWindow();
-        // Play ストアの窓は play-install のときだけ(pressPlayInstall)で扱う
+        // Play ストアのウィンドウは play-install のときだけ(pressPlayInstall)で扱う
         if (active != null && (active.getPackageName() == null || !VENDING.equals(active.getPackageName().toString()))) roots.add(active);
         for (AccessibilityNodeInfo root : roots) {
             for (String t : OK) {
@@ -115,9 +115,9 @@ public class ConfirmClickService extends AccessibilityService {
     }
 
     /**
-     * Play ストアの窓の中だけで、文字がちょうど「インストール」(Install)のボタンを押す。押したら true。
+     * Play ストアのウィンドウの中だけで、文字がちょうど「インストール」(Install)のボタンを押す。押したら true。
      * 無ければ、検索の結果の画面(pname:<パッケージ名>)の先頭の行を押して、アプリの頁へ進む。
-     * 文字の部品そのものが押せないときは、押せる親(3段まで)を押す。「アンインストール」などは文字が違うので押さない。
+     * 文字のノードそのものが押せないときは、押せる親(3階層まで)を押す。「アンインストール」などは文字が違うので押さない。
      */
     private boolean pressPlayInstall() {
         try {
@@ -170,12 +170,12 @@ public class ConfirmClickService extends AccessibilityService {
                 if (!seen.toString().equals(lastSeen)) {
                     lastSeen = seen.toString();
                     UpdLog.init(this);
-                    UpdLog.add("Play ストアの窓(部品 " + all.size() + " 個): " + lastSeen);
+                    UpdLog.add("Play ストアのウィンドウ(ノード " + all.size() + " 個): " + lastSeen);
                 }
             }
         } catch (Throwable e) {
             UpdLog.init(this);
-            UpdLog.add("Play ストアの窓を読めません: " + e);
+            UpdLog.add("Play ストアのウィンドウを読めません: " + e);
         }
         return false;
     }
@@ -188,7 +188,7 @@ public class ConfirmClickService extends AccessibilityService {
         return t == null ? "" : t.toString().trim();
     }
 
-    /** top より下にある、幅が minWidth 以上の押せる部品のうち、いちばん上のもの(検索の結果の先頭の行)。 */
+    /** top より下にある、幅が minWidth 以上の押せるノードのうち、いちばん上のもの(検索の結果の先頭の行)。 */
     private static AccessibilityNodeInfo firstRowBelow(AccessibilityNodeInfo root, int top, int minWidth) {
         AccessibilityNodeInfo best = null;
         int bestTop = Integer.MAX_VALUE;
@@ -217,8 +217,8 @@ public class ConfirmClickService extends AccessibilityService {
         if (UpdateEngine.installedVersion(c, pkg) >= 0) { Remote.result(cmd + " → もう入っています(v" + UpdateEngine.installedVersion(c, pkg) + ")", row); return; }
         if (UpdateEngine.installedVersion(c, VENDING) < 0) { Remote.result(cmd + " → Play ストアが入っていません", row); return; }
         android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW,
-                // market://details は小窓(下から出る頁)で開き、P3 Pro の高さ 480 の画面では文字が崩れて
-                // 「インストール」が窓の外に隠れる(2026-11-11 実機)。検索の結果から頁を開くと通常の画面になる。
+                // market://details はボトムシート(下から出るページ)で開き、P3 Pro の高さ 480 の画面では文字が崩れて
+                // 「インストール」がウィンドウの外に隠れる(2026-11-11 実機)。検索の結果から頁を開くと通常の画面になる。
                 android.net.Uri.parse("market://search?q=pname:" + pkg + "&c=apps"))
                 .setPackage(VENDING)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -294,7 +294,7 @@ public class ConfirmClickService extends AccessibilityService {
         });
     }
 
-    /** 今の窓の並び(種類・位置と大きさ・アプリ)。ユーザー補助がオフなら空。 */
+    /** 今のウィンドウの並び(種類・位置と大きさ・アプリ)。ユーザー補助がオフなら空。 */
     static String windows() {
         ConfirmClickService s = instance;
         if (s == null) return "";
@@ -312,11 +312,11 @@ public class ConfirmClickService extends AccessibilityService {
                         .append(" ").append(pkg == null ? "" : pkg)
                         .append(w.getTitle() == null ? "" : " 「" + w.getTitle() + "」").append('\n');
             }
-        } catch (Throwable e) { sb.append("  窓を読めません(").append(e.getMessage()).append(")\n"); }
+        } catch (Throwable e) { sb.append("  ウィンドウを読めません(").append(e.getMessage()).append(")\n"); }
         return sb.toString();
     }
 
-    /** 今、窓があるアプリのパッケージ名(空白区切り)。ユーザー補助がオフなら null。 */
+    /** 今、ウィンドウがあるアプリのパッケージ名(空白区切り)。ユーザー補助がオフなら null。 */
     static String windowPackages() {
         ConfirmClickService s = instance;
         if (s == null) return null;

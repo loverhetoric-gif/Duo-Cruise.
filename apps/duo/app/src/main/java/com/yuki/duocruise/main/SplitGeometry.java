@@ -16,7 +16,7 @@ final class SplitGeometry {
     /** 分割比で選べるのは 0(CarPlay だけ)・30〜70(5% きざみ)・100(YouTube だけ)。細すぎる幅は使えないので飛ばす。 */
     static final int YT_MIN = 30, YT_MAX = 70;
 
-    /** 分割比を 1 段動かす(dir: +1 で YouTube を広く)。間の値からは、その向きの次の段へ。 */
+    /** 分割比を 1 ステップ動かす(dir: +1 で YouTube を広く)。間の値からは、その向きの次のステップへ。 */
     static int stepYt(int pct, int dir) {
         pct = clampYt(pct);
         if (dir > 0) {
@@ -77,7 +77,7 @@ final class SplitGeometry {
     /**
      * 操作できる側(ターゲット)。分割比が極端(片方が画面外)のときは、見えている側に直す。
      * これで「見えていない CarPlay を操作してしまう／YouTube 全画面なのに操作が CarPlay」を防ぐ。
-     * 2画面のときだけ効く(1画面・小窓は別の仕組みで出す側を決める)。
+     * 2画面のときだけ効く(1画面・PiPは別の仕組みで出す側を決める)。
      */
     static int operableSide(int side, boolean swapped, int ytPct) {
         if (ytPct >= 98) return swapped ? SIDE_LEFT : SIDE_RIGHT;  // YouTube が見える側
@@ -106,7 +106,7 @@ final class SplitGeometry {
     static int[] pip(int w, int h, boolean left) { return pip(w, h, left, 0f); }
 
     /**
-     * 曲がり角の小窓(YouTube)。2026-11-06 の録画で、左下の 1/3 幅の小窓が CarPlay の自車の印と曲がる先の道を
+     * 曲がり角のPiP(YouTube)。2026-11-06 の録画で、左下の 1/3 幅のPiPが CarPlay の自車の印と曲がる先の道を
      * 隠していたので、右の「曲がり角カードと到着カードの間」(CarPlay の地図で一番使われていない所)へ置く。
      * 大きさは幅 21%・高さ 40% の箱に、動画の形(aspect=横÷縦、0 なら 16:9)で収める(黒い帯を作らない)。
      * left なら従来どおり左下。
@@ -114,7 +114,7 @@ final class SplitGeometry {
     static int[] pip(int w, int h, boolean left, float aspect) { return pip(w, h, left, aspect, -1f, -1f); }
 
     /**
-     * 小窓。fx・fy は本人がコマンダーで動かした中心の位置(画面に対する割合)。負なら既定の場所。
+     * PiP。fx・fy は本人がコマンダーで動かした中心の位置(画面に対する割合)。負なら既定の場所。
      * どこへ動かしても画面の内側(縁から m)に収める。
      */
     static int[] pip(int w, int h, boolean left, float aspect, float fx, float fy) {
@@ -134,7 +134,7 @@ final class SplitGeometry {
     }
 
     /**
-     * 小窓の箱(画面に対する幅・高さの割合)と、縦の中心(曲がり角カードの下〜到着カードの上の真ん中)。
+     * PiPの箱(画面に対する幅・高さの割合)と、縦の中心(曲がり角カードの下〜到着カードの上の真ん中)。
      * 11/7 の本人の指定で 1.2 倍に(幅 21%→25.2%、高さ 40%→48%。OTTO では 311×175 → 373×210)。
      */
     static final float PIP_W = 0.252f, PIP_H = 0.48f, PIP_CY = 0.445f;

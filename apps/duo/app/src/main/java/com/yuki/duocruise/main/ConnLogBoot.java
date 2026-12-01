@@ -5,7 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 
 /**
- * 接続の記録を、画面を開かなくても始める受け口。
+ * 接続の記録を、画面を開かなくても始めるエントリポイント。
  * ・機器の起動(BOOT_COMPLETED)・本体の入れ替え(MY_PACKAGE_REPLACED。Upbeater の更新の後)で常駐サービスを始める
  * ・電源が切れる直前(SHUTDOWN・REBOOT)は、その場で 1 行書き切る
  */

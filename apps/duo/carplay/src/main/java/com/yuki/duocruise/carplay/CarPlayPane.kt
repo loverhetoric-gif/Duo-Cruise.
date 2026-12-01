@@ -42,7 +42,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Duo Cruise の左枠に出す自作 CarPlay(無線のみ)。持ち主の画面(DuoActivity、C の持ち場)が
+ * Duo Cruise の左枠に出す自作 CarPlay(無線のみ)。持ち主の画面(DuoActivity、C の担当範囲)が
  * [view] を枠に置き、[start] / [stop] を呼び、キーを [onKey] に渡す。
  *
  * - 映像：CarPlay の画面を [WIDTH]×[HEIGHT](左右それぞれの枠の大きさ)で iPhone に頼み、SurfaceView に描く
@@ -103,7 +103,7 @@ class CarPlayPane @JvmOverloads constructor(
         /** onRecord の種類: iPhone からの命令(走行記録にだけ残す。更新アプリへは送らない)。 */
         const val KIND_CAR_CMD = "car-cmd"
         /**
-         * onRecord の種類: 通信の道(接続の記録 ConnLog へだけ。更新アプリへは送らない)。
+         * onRecord の種類: 通信経路(接続の記録 ConnLog へだけ。更新アプリへは送らない)。
          * 中身は「出来事<TAB>名前=値<TAB>…」。出来事は session-up / session-down / hotspot / area
          */
         const val KIND_CONN = "conn"
@@ -116,7 +116,7 @@ class CarPlayPane @JvmOverloads constructor(
         private const val SCREEN_TYPE_MAIN = 110
         private const val FPS = 60
         /**
-         * CarPlay の映像の口。iPhone へは iAP2 と Bonjour で番号を伝えるので、何番でもよい。
+         * CarPlay の映像のポート。iPhone へは iAP2 と Bonjour で番号を伝えるので、何番でもよい。
          * 既定の 7000 は AirPlay 受信アプリ(com.yuki.duocruise.airplay、YouTube を iPhone から受ける)も使うため、
          * 両方が動いていると CarPlay が「bind failed: EADDRINUSE」で止まっていた(2026-10-28 実機)。ずらして両立させる。
          */
@@ -129,7 +129,7 @@ class CarPlayPane @JvmOverloads constructor(
          * パスワードは Duo Slate のキーボードで一度だけ入れてもらい、この端末の中にだけ保存する(記録には出さない)。
          */
         /**
-         * 名前の設定が無かった頃の版で使っていた、作者の車の機器のアクセスポイントの名前。
+         * 名前の設定が無かった頃のバージョンで使っていた、作者の車の機器のアクセスポイントの名前。
          * パスワードだけが保存されている(＝その頃から使っている)ときに限り、これを名前として引き継ぐ。
          */
         private const val LEGACY_SSID = "OttoAibox-P3 Pro-99F0"
@@ -303,7 +303,7 @@ class CarPlayPane @JvmOverloads constructor(
         record(DuoRecord.KIND_STATE, "CarPlay 開始前の回線: " + network.describe())
         network.conflictBeforeStart()?.let { record(DuoRecord.KIND_ERROR, "取り合いの可能性(Wi-Fi): $it") }
         if (network.portInUse(AIRPLAY_PORT)) {
-            record(DuoRecord.KIND_ERROR, "取り合い: CarPlay の映像の口 $AIRPLAY_PORT 番を、ほかのアプリが使っています")
+            record(DuoRecord.KIND_ERROR, "取り合い: CarPlay の映像のポート $AIRPLAY_PORT 番を、ほかのアプリが使っています")
         }
         if (network.ottoTetheringOn() == false) {
             record(
@@ -450,13 +450,13 @@ class CarPlayPane @JvmOverloads constructor(
 
     /** 指示 car-wifi-reset: 保存したパスワードを消し、入力を待つ(パスワードを変えたとき)。 */
     /**
-     * iPhone に伝える「主な操作」(0 宣言しない / 1 タッチ画面 / 2 タッチパッド / 3 ダイヤル。Apple の受信機の部品の定義)。
+     * iPhone に伝える「主な操作」(0 宣言しない / 1 タッチ画面 / 2 タッチパッド / 3 ダイヤル。Apple の受信機のコンポーネントの定義)。
      * MX-30 はダイヤルが主なので初期値 3。ダイヤルが効かない件(2026-10-29)を確かめるため、遠くから変えられる。
      * 次に CarPlay がつながったときから効く。
      */
     private fun primaryInput(): Int = prefs().getInt(KEY_PRIMARY_INPUT, 3)
 
-    /** 指示 car-knob basic|full: ダイヤルの形。car-hidid split|same: 入力の部品の機器の番号。どちらもつなぎ直す。 */
+    /** 指示 car-knob basic|full: ダイヤルの形。car-hidid split|same: 入力のコンポーネントの機器の番号。どちらもつなぎ直す。 */
     fun setKnobTest(cmd: String): String {
         val parts = cmd.trim().split(Regex("\\s+"))
         val e = prefs().edit()
@@ -473,10 +473,10 @@ class CarPlayPane @JvmOverloads constructor(
 
     private fun knobTestText(): String =
         "ダイヤルの形=" + (if (prefs().getBoolean(KEY_KNOB_BASIC, false)) "簡単" else "元") +
-            " 機器の番号=" + (if (prefs().getBoolean(KEY_HID_SPLIT, false)) "部品ごと" else "共通") +
+            " 機器の番号=" + (if (prefs().getBoolean(KEY_HID_SPLIT, false)) "コンポーネントごと" else "共通") +
             " 画面の機能=0x" + Integer.toHexString(prefs().getInt(KEY_FEATURES, 0x0A)) +
-            " タッチの部品=" + (if (prefs().getBoolean(KEY_WITH_TOUCH, true)) "あり" else "なし") +
-            " 部品の名前=" + (if (prefs().getBoolean(KEY_REAL_UUID, false)) "UUID" else "数字") +
+            " タッチのコンポーネント=" + (if (prefs().getBoolean(KEY_WITH_TOUCH, true)) "あり" else "なし") +
+            " コンポーネントの名前=" + (if (prefs().getBoolean(KEY_REAL_UUID, false)) "UUID" else "数字") +
             " フォーカスの受け渡し=" + (if (prefs().getBoolean(KEY_FOCUS, true)) "あり" else "なし")
 
     /**
@@ -796,7 +796,7 @@ class CarPlayPane @JvmOverloads constructor(
         }
     }
 
-    /** ダイヤルの回転がキーでなく「スクロール」として届く機種のための受け口(任意)。 */
+    /** ダイヤルの回転がキーでなく「スクロール」として届く機種のためのハンドラ(任意)。 */
     fun onGenericMotion(event: MotionEvent): Boolean {
         if (event.action != MotionEvent.ACTION_SCROLL) return false
         if (!event.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER) &&

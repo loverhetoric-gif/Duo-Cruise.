@@ -49,9 +49,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 接続の記録の常駐サービス(前面サービス)。機器の起動(BOOT_COMPLETED)・本体の更新・画面を開いたときに始まり、
- * Android に止められても START_STICKY で戻る。見張るのは:
- *   ・Wi-Fi(本体のつながり先 SSID・BSSID・周波数・電波・IP、iPhone のテザリングか)と、通信の道ごとの validated
- *   ・OTTO 本体のホットスポット(オン/オフ・口の IP・つながっている機器)、Wi-Fi Direct(P2P)の群れ
+ * Android に止められても START_STICKY で戻る。監視するのは:
+ *   ・Wi-Fi(本体のつながり先 SSID・BSSID・周波数・電波・IP、iPhone のテザリングか)と、通信経路ごとの validated
+ *   ・OTTO 本体のホットスポット(オン/オフ・インターフェースの IP・つながっている機器)、Wi-Fi Direct(P2P)の群れ
  *   ・Bluetooth(電源・ペアリング・つながり・A2DP/HFP などの音声と通話のつながり)
  *   ・起動・終了(SHUTDOWN)・起動し直しの理由(sys.boot.reason)・前回アプリが終わった理由(Android の記録)
  * 加えて 30 秒ごとに今の状態をまとめて 1 行(snap)。CarPlay・YouTube の状態も画面の側から受けてここに載せる。
@@ -215,7 +215,7 @@ public final class ConnLogService extends Service {
         }
     }
 
-    /** アプリが落ちる瞬間の例外を、その場で書き切る(前の受け口へもつなぐ)。 */
+    /** アプリが落ちる瞬間の例外を、その場で書き切る(前のハンドラへもつなぐ)。 */
     private static boolean crashHooked;
     static synchronized void installCrash() {
         if (crashHooked) return;
@@ -300,7 +300,7 @@ public final class ConnLogService extends Service {
             case AP_STATE: {
                 int s = i.getIntExtra("wifi_state", -1), prev = i.getIntExtra("previous_wifi_state", -1);
                 main.postDelayed(() -> ConnLog.event("ap", "state", "state", apState(s), "prev", apState(prev),
-                        "iface", i.getStringExtra("wifi_ap_interface_name"), "ap", ap()), 1500); // 口に IP が付くのを少し待つ
+                        "iface", i.getStringExtra("wifi_ap_interface_name"), "ap", ap()), 1500); // インターフェースに IP が付くのを少し待つ
                 return;
             }
             case android.net.wifi.p2p.WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION:
@@ -364,7 +364,7 @@ public final class ConnLogService extends Service {
         } catch (Throwable ignored) { }
     }
 
-    // ───────── 通信の道(ConnectivityManager) ─────────
+    // ───────── 通信経路(ConnectivityManager) ─────────
 
     private void watchNetworks() {
         cm = getSystemService(ConnectivityManager.class);
@@ -389,7 +389,7 @@ public final class ConnLogService extends Service {
         } catch (Throwable ignored) { }
     }
 
-    /** 道の中身(種類・validated・口・IP)が変わったときだけ 1 行(電波の強さだけの変化では書かない)。 */
+    /** 経路の内容(種類・validated・インターフェース・IP)が変わったときだけ 1 行(電波の強さだけの変化では書かない)。 */
     private void netChanged(Network n) {
         String now = netText(n);
         String was = nets.put(n, now);
@@ -468,7 +468,7 @@ public final class ConnLogService extends Service {
         } catch (Throwable t) { return null; }
     }
 
-    // ───────── 30 秒ごとのまとめ ─────────
+    // ───────── 30 秒ごとのスナップショット ─────────
 
     private void snapshot() {
         try {
@@ -480,7 +480,7 @@ public final class ConnLogService extends Service {
             try { d = cm.getActiveNetwork(); } catch (Throwable ignored) { }
             for (String v : byId(nets).values()) nl.put(v);
             String defText = d == null ? null : nets.get(d);
-            // 口(インターフェース)の顔ぶれが変わったら、それも 1 行(ホットスポット・P2P・VPN の出入り)
+            // インターフェースの顔ぶれが変わったら、それも 1 行(ホットスポット・P2P・VPN の出入り)
             String ifs = ap.optJSONArray("ifaces") == null ? "" : ap.optJSONArray("ifaces").toString();
             if (!ifs.equals(lastIfaces)) { if (!lastIfaces.isEmpty()) ConnLog.event("net", "ifaces", "ifaces", ap.optJSONArray("ifaces")); lastIfaces = ifs; }
             ConnLog.event("snap", "state", "car", ConnLog.carSnap(), "yt", ConnLog.ytSnap(), "wifi", w, "ap", ap,
@@ -521,7 +521,7 @@ public final class ConnLogService extends Service {
                 // 画面が閉じている間は Android が SSID・BSSID を伏せる(裏のサービスには位置情報の許可が効かない)
                 if ("<unknown ssid>".equals(ssid)) o.put("ssidHidden", true);
             }
-            // この Wi-Fi の道が通信できるか(validated)
+            // この Wi-Fi の経路が通信できるか(validated)
             if (cm != null) for (Map.Entry<Network, NetworkCapabilities> e : caps.entrySet()) {
                 NetworkCapabilities c = e.getValue();
                 if (c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
@@ -535,7 +535,7 @@ public final class ConnLogService extends Service {
         return o;
     }
 
-    /** OTTO 本体のホットスポット・P2P の口と、つながっている機器(読める範囲で)。 */
+    /** OTTO 本体のホットスポット・P2P のインターフェースと、つながっている機器(読める範囲で)。 */
     private JSONObject ap() {
         JSONObject o = new JSONObject();
         try {
@@ -543,7 +543,7 @@ public final class ConnLogService extends Service {
             try {
                 java.lang.reflect.Method m = WifiManager.class.getMethod("getWifiApState");
                 o.put("state", apState((Integer) m.invoke(wm)));
-            } catch (Throwable t) { o.put("state", "unreadable"); } // Android の制限で読めないときは下の口から推定する
+            } catch (Throwable t) { o.put("state", "unreadable"); } // Android の制限で読めないときは下のインターフェースから推定する
             JSONArray ifaces = new JSONArray();
             List<String> apIfaces = new ArrayList<>();
             for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
@@ -553,7 +553,7 @@ public final class ConnLogService extends Service {
                     if (ad instanceof Inet4Address) b.append(' ').append(ad.getHostAddress());
                 ifaces.put(b.toString());
                 String n = ni.getName();
-                // ホットスポット・P2P の口: 本体の Wi-Fi(子機)の口以外の wlan と、ap・swlan・p2p。
+                // ホットスポット・P2P のインターフェース: 本体の Wi-Fi(クライアント)インターフェース以外の wlan と、ap・swlan・p2p。
                 // P3 PRO の本体のホットスポットは wlan2(2026-11-23 実機)
                 boolean hasV4 = b.indexOf(" ") > 0;
                 if (hasV4 && !n.equals(staIface()) && (n.startsWith("wlan") || n.startsWith("ap") || n.startsWith("swlan") || n.startsWith("p2p")))
@@ -562,7 +562,7 @@ public final class ConnLogService extends Service {
             o.put("ifaces", ifaces);
             o.put("apIfaces", new JSONArray(apIfaces));
             if ("unreadable".equals(o.optString("state")))
-                o.put("state", apIfaces.isEmpty() ? "off(口から推定)" : "on(口から推定 " + apIfaces + ")");
+                o.put("state", apIfaces.isEmpty() ? "off(インターフェースから推定)" : "on(インターフェースから推定 " + apIfaces + ")");
             // つながっている機器: ARP の表(読めるかは機器しだい。Android 10 以降の普通のアプリは読めないことが多い)
             JSONArray clients = new JSONArray();
             boolean arpOk = false;
@@ -583,7 +583,7 @@ public final class ConnLogService extends Service {
         return o;
     }
 
-    /** 本体の Wi-Fi(子機)の口の名前(通信の道から)。分からなければ wlan0。 */
+    /** 本体の Wi-Fi(クライアント)インターフェースの名前(通信経路から)。分からなければ wlan0。 */
     private String staIface() {
         for (Map.Entry<Network, NetworkCapabilities> e : caps.entrySet()) {
             if (!e.getValue().hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) continue;

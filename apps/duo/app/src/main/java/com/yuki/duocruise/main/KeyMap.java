@@ -32,7 +32,7 @@ final class KeyMap {
         /** 分割比の調整: 入ったあとは回して境目を動かし、押し込みで決定・戻るで取り消し。 */
         SPLIT(R.string.act_split),
         PANEL(R.string.act_panel),
-        /** YouTube(TV 版)の「戻る」。再生中なら一覧へ戻る。 */
+        /** YouTube(TV 向け)の「戻る」。再生中なら一覧へ戻る。 */
         YT_BACK(R.string.act_yt_back);
         private final int labelId;
         Action(int id) { labelId = id; }
@@ -63,7 +63,7 @@ final class KeyMap {
 
     /**
      * 後から足した動作の初期の割り当て。保存済みの割り当てに無く、そのボタン＋押し方が空いていれば足す
-     * (前の版から使っている人にも、新しい動作が届くように)。
+     * (前のバージョンから使っている人にも、新しい動作が届くように)。
      */
     void addMissingDefaults() {
         KeyMap d = defaults();

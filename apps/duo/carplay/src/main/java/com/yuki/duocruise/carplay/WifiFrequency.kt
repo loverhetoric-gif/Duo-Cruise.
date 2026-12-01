@@ -1,7 +1,7 @@
 package com.yuki.duocruise.carplay
 
 /**
- * Wi-Fi の口(例 wlan2)がいま使っている周波数とチャンネルを、Linux から読む(読むだけ)。
+ * Wi-Fi インターフェース(例 wlan2)がいま使っている周波数とチャンネルを、Linux から読む(読むだけ)。
  * LocalOnlyHotspot は普通のアプリにチャンネルを教えないため、iPhone に渡すチャンネルが 0 になっていた。
  */
 object WifiFrequency {

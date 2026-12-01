@@ -4,7 +4,7 @@
   python3 tools/connlog.py pull                 # adb で吸い出す(~/.duo-cruise/connlog/ へ。無線 adb も探す)
   python3 tools/connlog.py show                 # 吸い出した一番新しい日の流れ
   python3 tools/connlog.py show 20261122        # その日の流れ
-  python3 tools/connlog.py show 20261122 --snap # 30 秒ごとのまとめ(snap)も出す
+  python3 tools/connlog.py show 20261122 --snap # 30 秒ごとのスナップショット(snap)も出す
   python3 tools/connlog.py show FILE.jsonl      # ファイルを直に
   python3 tools/connlog.py live                 # 車載機の今日の記録を吸い出さずに直に見る
 
@@ -20,8 +20,8 @@ PKG = "com.yuki.duocruise.main"
 REMOTE = f"/sdcard/Android/data/{PKG}/files/connlog"
 LOCAL = os.path.expanduser("~/.duo-cruise/connlog")
 
-LABEL = {"carplay": "CarPlay", "youtube": "YouTube", "wifi": "Wi-Fi", "net": "通信の道", "ap": "ホットスポット",
-         "bt": "Bluetooth", "sys": "機器", "snap": "まとめ"}
+LABEL = {"carplay": "CarPlay", "youtube": "YouTube", "wifi": "Wi-Fi", "net": "通信経路", "ap": "ホットスポット",
+         "bt": "Bluetooth", "sys": "機器", "snap": "スナップショット"}
 
 
 def adb(*args, serial=None, check=True):
@@ -95,7 +95,7 @@ def snap_line(o):
     car, yt, w, ap, bt = (o.get(k, {}) for k in ("car", "yt", "wifi", "ap", "bt"))
     cp = f"CarPlay {'接続' if car.get('conn') else '未接続'}{'・表示' if car.get('shown') else ''} {car.get('status')}"
     if car.get("iphone"):
-        cp += f" iPhone={car['iphone']} 口={car.get('iface')}"
+        cp += f" iPhone={car['iphone']} iface={car.get('iface')}"
     ytt = f"YouTube {yt.get('state')} {yt.get('res', '')} 音量{yt.get('duck')}%"
     wf = f"Wi-Fi {w.get('ssid')} {w.get('ip')}{'(テザリング)' if w.get('iphoneTether') else ''} validated={w.get('validated')}"
     hs = f"AP {ap.get('state')} 台数={ap.get('count', '?')}"
@@ -143,7 +143,7 @@ def show(arg=None, with_snap=False, rows=None, title=None):
             periods.append((car_up, dict(o, cut=e))); car_up = None
         if c == "snap":
             if with_snap:
-                print(f"{t}  {'まとめ':<8} {snap_line(o)}")
+                print(f"{t}  {'スナップショット':<8} {snap_line(o)}")
             continue
         print(f"{t}  {LABEL.get(c, c):<8} {e:<14} {describe(o)}")
     if car_up:
@@ -155,7 +155,7 @@ def show(arg=None, with_snap=False, rows=None, title=None):
             print(f"  {str(a.get('t'))[11:19]} 〜 {end}  {a.get('path')}")
     snaps = [o for o in rows if o.get("cat") == "snap"]
     if snaps:
-        print(f"\n== 最後のまとめ({str(snaps[-1].get('t'))[11:19]})\n  {snap_line(snaps[-1])}")
+        print(f"\n== 最後のスナップショット({str(snaps[-1].get('t'))[11:19]})\n  {snap_line(snaps[-1])}")
 
 
 def live(with_snap=False):

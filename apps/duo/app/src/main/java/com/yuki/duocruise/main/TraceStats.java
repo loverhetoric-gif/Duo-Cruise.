@@ -60,7 +60,7 @@ final class TraceStats {
             lastIdle = sys[1];
             lastProc = proc;
 
-            long pssKb = Debug.getPss(); // この版のアプリが使っているメモリ(KB)
+            long pssKb = Debug.getPss(); // このバージョンのアプリが使っているメモリ(KB)
 
             if (cpu >= 0) {
                 Trace.stat("\"cpu\":" + cpu + ",\"app\":" + app
