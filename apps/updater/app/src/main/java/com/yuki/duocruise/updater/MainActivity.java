@@ -283,7 +283,7 @@ public class MainActivity extends Activity {
         setTile(checkBtn, busy ? "処理中…" : "今すぐ確認\nして更新", ACCENT, !busy);
         setTile(allBtn, "未導入も\n入れる", GREY, !busy);
         boolean armed = System.currentTimeMillis() < rollbackArmedUntil;
-        setTile(rollbackBtn, armed ? "もう一度押すと\n戻します" : "1つ前のバージョンに\n戻す", armed ? Color.parseColor("#B04A4A") : GREY, !busy);
+        setTile(rollbackBtn, armed ? "もう一度押すと\n戻します" : "1つ前の\nバージョンに戻す", armed ? Color.parseColor("#B04A4A") : GREY, !busy);
 
         boolean can = Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls();
         setTile(installBtn, can ? "インストール許可\n済" : "インストール許可 未\n押して設定を開く", can ? GREEN : AMBER, true);
@@ -294,7 +294,7 @@ public class MainActivity extends Activity {
 
         a11yTile(mainBtn, "本体", Diag.MAIN);
 
-        String send = !Remote.configured() ? "記録の送信\nエンドポイントが未設定(溜めるだけ)"
+        String send = !Remote.configured() ? "記録の送信先\n未設定(溜めるだけ)"
                 : "記録の送信 待ち" + Remote.pending() + "件\n" + Remote.lastSend;
         setTile(sendBtn, send, Remote.configured() ? GREY : AMBER, Remote.configured());
 

@@ -59,7 +59,7 @@ final class Upbeater {
 
     static String status(Context c) {
         if (!registered(c)) return "未登録";
-        return "登録済(バージョン " + appliedSeq(c) + ")";
+        return "登録済(v" + appliedSeq(c) + ")";
     }
 
     // ---------- 登録 ----------
