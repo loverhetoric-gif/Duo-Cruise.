@@ -1,25 +1,25 @@
 #!/bin/bash
 # Duo Cruise(本体)と Duo Cruise Market(更新アプリ)を、この Mac で作って署名し、
-# Cloudflare の配信口(duo-releases)へ出す。車の更新アプリがそこを見て入れる。
+# Cloudflare の配信エンドポイント(duo-releases)へ出す。車の更新アプリがそこを見て入れる。
 # GitHub 停止中(2026-11-09〜)の配信手順。自動では動かさず、人が実行したときだけ動く。
 #
-# 使い方:  bash tools/publish-release.sh test   … テスト版(「テスト版を受け取る」がオンの端末だけ)
-#          bash tools/publish-release.sh main   … 正式版(main ブランチのときだけ)
+# 使い方:  bash tools/publish-release.sh test   … テストビルド(「テストビルドを受け取る」がオンの端末だけ)
+#          bash tools/publish-release.sh main   … 正式リリース(main ブランチのときだけ)
 # 前提:
 #   - 送り先の変更を GitLab に push 済み(手元と GitLab が一致していること)
 #   - この Mac の wrangler が個人用 Cloudflare にログイン済み(npx wrangler whoami)
-#   - 本番の署名鍵 ~/development/ottocast-work/keys/mx-release.jks(とパスワードの txt)
+#   - 本番の署名キー ~/development/ottocast-work/keys/mx-release.jks(とパスワードの txt)
 #   - Java 21 が ~/.gradle/jdks/temurin-21(更新アプリ用)、Android Studio(本体用)
 #   - 任意:キーチェーン(account gitlab-runner)の duo-push-topic / duo-upload-url / duo-upload-token
-#     (無ければ空で作る。即時の更新の合図・走行記録の送信はしない)
-# 戻す用(prev-*.apk、1つ前の正式版の作り直し)はまだ作らない。
+#     (無ければ空で作る。即時の更新の通知・走行記録の送信はしない)
+# ロールバック用(prev-*.apk、1つ前の正式リリースの作り直し)はまだ作らない。
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 CHANNEL="${1:-}"
 case "$CHANNEL" in test|main) ;; *) echo "使い方: bash tools/publish-release.sh test|main"; exit 1 ;; esac
 BRANCH="$(git branch --show-current)"
-[ "$CHANNEL" = test ] || [ "$BRANCH" = main ] || { echo "正式版は main で実行してください(今: $BRANCH)"; exit 1; }
+[ "$CHANNEL" = test ] || [ "$BRANCH" = main ] || { echo "正式リリースは main で実行してください(今: $BRANCH)"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "未コミットの変更があります"; exit 1; }
 git fetch -q origin "$BRANCH"
 [ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$BRANCH")" ] || { echo "GitLab の $BRANCH と手元が一致しません(push・取り込みを先に)"; exit 1; }
@@ -33,7 +33,7 @@ KS="$HOME/development/ottocast-work/keys/mx-release.jks"
 KS_PASS_FILE="$HOME/development/ottocast-work/keys/mx-release-password.txt"
 BUCKET="duo-releases"
 BASE="https://duo-releases.twilight-star-9d9d.workers.dev"
-FLOOR_BUILD=202   # 2026-11-08 に手元で入れた 0.1.1202 より上から始める(版番号 = 1000 + 番号)
+FLOOR_BUILD=202   # 2026-11-08 に手元で入れた 0.1.1202 より上から始める(バージョン番号 = 1000 + 番号)
 for p in "$BT_SIGN/apksigner" "$AAPT2" "$JAVA21/bin/java" "$JBR/bin/java" "$KS" "$KS_PASS_FILE"; do
   [ -e "$p" ] || { echo "見つかりません: $p"; exit 1; }
 done
@@ -55,11 +55,11 @@ PY
 )"
 VC=$((1000 + BUILD))
 if [ "$CHANNEL" = main ]; then TAG="build-$BUILD"; else TAG="test-$BUILD"; fi
-echo "== $TAG(版番号 $VC、$BRANCH $(git rev-parse --short HEAD))を作ります"
+echo "== $TAG(バージョン番号 $VC、$BRANCH $(git rev-parse --short HEAD))を作ります"
 
 kc() { security find-generic-password -a gitlab-runner -s "$1" -w 2>/dev/null || true; }
 export DUO_PUSH_TOPIC="$(kc duo-push-topic)" DUO_UPLOAD_URL="$(kc duo-upload-url)" DUO_UPLOAD_TOKEN="$(kc duo-upload-token)"
-[ -n "$DUO_PUSH_TOPIC" ] || echo "(duo-push-topic が無いので、即時の更新の合図は入れません。車は15分ごとの確認で受け取ります)"
+[ -n "$DUO_PUSH_TOPIC" ] || echo "(duo-push-topic が無いので、即時の更新の通知は入れません。車は15分ごとの確認で受け取ります)"
 
 echo "sdk.dir=$SDK" > apps/updater/local.properties
 echo "sdk.dir=$SDK" > apps/duo/local.properties
@@ -79,7 +79,7 @@ unset KS_PASS
 rm -f "$WORK/aligned.apk" "$WORK"/out/*.idsig
 python3 tools/make_manifest.py "$WORK/out" "$AAPT2" "$BUILD"
 
-# ファイルを先に置き、最後に一覧を書き換える(途中で止まっても、車は前の版を見たまま)
+# ファイルを先に置き、最後に一覧を書き換える(途中で止まっても、車は前のバージョンを見たまま)
 for f in "$WORK"/out/*; do
   n="$(basename "$f")"
   case "$n" in *.apk) ct=application/vnd.android.package-archive ;; *) ct=application/json ;; esac
@@ -104,18 +104,18 @@ json.dump([rel] + [r for r in lst if r.get("tag_name") != tag], open(idx, "w"), 
 PY
 WR r2 object put "$BUCKET/releases.json" --file "$WORK/releases.json" --content-type application/json --remote
 
-# 確かめる:配信口が新しい版を返すか
+# 確かめる:配信エンドポイントが新しいバージョンを返すか
 if [ "$CHANNEL" = main ]; then CHECK="$BASE/releases/latest"; else CHECK="$BASE/releases?per_page=1"; fi
-curl -fsS "$CHECK" | grep -q "\"$TAG\"" || { echo "配信口に $TAG が見えません"; exit 1; }
+curl -fsS "$CHECK" | grep -q "\"$TAG\"" || { echo "配信エンドポイントに $TAG が見えません"; exit 1; }
 curl -fsS -o /dev/null "$BASE/dl/$TAG/manifest.json" || { echo "manifest.json を取り出せません"; exit 1; }
 
-if [ -n "$DUO_PUSH_TOPIC" ]; then curl -fsS -d check "https://ntfy.sh/$DUO_PUSH_TOPIC" > /dev/null && echo "車に新しい版を知らせました"; fi
+if [ -n "$DUO_PUSH_TOPIC" ]; then curl -fsS -d check "https://ntfy.sh/$DUO_PUSH_TOPIC" > /dev/null && echo "車に新しいバージョンを知らせました"; fi
 
-# 版の控え(本人の個人ドライブ)
+# バージョンのバックアップ(本人の個人ドライブ)
 DRIVE="$HOME/Library/CloudStorage/GoogleDrive-wordsworth0903@gmail.com/マイドライブ/Duo Cruise 版"
 if [ -d "$DRIVE" ]; then
   D="$DRIVE/0.1.$VC" && mkdir -p "$D" && cp "$WORK"/out/* "$D/"
   printf '%s\n%s %s\n%s\n' "$TAG($CHANNEL)" "$BRANCH" "$(git rev-parse HEAD)" "$(git log -1 --format=%s)" > "$D/説明.txt"
-  echo "控え: $D"
+  echo "バックアップ: $D"
 fi
-echo "公開しました: $TAG(版番号 $VC)"
+echo "公開しました: $TAG(バージョン番号 $VC)"

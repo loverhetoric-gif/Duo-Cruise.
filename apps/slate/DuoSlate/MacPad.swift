@@ -4,8 +4,8 @@ import AppKit
 
 /// Mac の Duo Slate。マウス・トラックパッド・キーボードで OTTO を操作する。
 ///
-/// - 窓をクリックすると、Mac のカーソルを Duo Slate が捕まえる(画面の端で止まらず、動きはすべて OTTO のカーソルへ)
-/// - Esc で捕まえるのをやめる。窓から離れた(他のアプリを使った)ときも自動でやめる
+/// - ウィンドウをクリックすると、Mac のカーソルを Duo Slate が捕まえる(画面の端で止まらず、動きはすべて OTTO のカーソルへ)
+/// - Esc で捕まえるのをやめる。ウィンドウから離れた(他のアプリを使った)ときも自動でやめる
 /// - クリック＝押す、押したまま動かす＝ドラッグ、2本指＝スクロール、右クリック＝戻る
 /// - キーボードで打った文字は、そのまま OTTO へ(Return＝決定、Delete＝1文字消す)
 @main
@@ -26,7 +26,7 @@ struct DuoSlateMacApp: App {
         }
         .windowResizability(.contentMinSize)
         .commands {
-            // アプリのメニューの「Duo Slate について」を、起動演出と同じロゴの窓にする
+            // アプリのメニューの「Duo Slate について」を、起動演出と同じロゴのウィンドウにする
             CommandGroup(replacing: .appInfo) { AboutMenuItem() }
         }
         Window("Duo Slate について", id: "about") {

@@ -173,8 +173,8 @@ class CarPlayVpnService : VpnService() {
         generation: Int,
         replacement: AirPlayAttachment,
     ) {
-        // つなぎ直しのとき、前の口の片付け(別スレッド)が終わる前に開こうとして EADDRINUSE で失敗していた
-        // (2026-10-27 車)。前の口を閉じ、口の再利用を許し、少し待って数回やり直す
+        // つなぎ直しのとき、前のソケットの片付け(別スレッド)が終わる前に開こうとして EADDRINUSE で失敗していた
+        // (2026-10-27 車)。前のソケットを閉じ、アドレスの再利用を許し、少し待って数回やり直す
         serverSocket?.close()
         serverSocket = null
         val server = ServerSocket()

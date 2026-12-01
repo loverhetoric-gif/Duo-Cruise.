@@ -5,8 +5,8 @@ import java.security.MessageDigest;
 import java.util.Arrays;
 
 /**
- * Ed25519 の署名の確かめ(RFC 8032 の 5.1.7)。Android の版に頼らないよう、Java だけで書く。
- * Upbeater が配布のマニフェストに付ける署名を、埋め込んだ公開鍵で確かめるために使う。
+ * Ed25519 の署名の確かめ(RFC 8032 の 5.1.7)。Android のバージョンに頼らないよう、Java だけで書く。
+ * Upbeater が配布のマニフェストに付ける署名を、埋め込んだ公開キーで確かめるために使う。
  * 速さは要らない(15 分に 1 回、1 つ確かめるだけ)ため、分かりやすさを優先して BigInteger で書く。
  */
 final class Ed25519 {

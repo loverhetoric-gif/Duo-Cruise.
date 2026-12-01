@@ -3,16 +3,16 @@ package com.yuki.duocruise.main;
 import android.content.Context;
 
 /**
- * Duo Slate の受け口を、いま前面のアプリに合わせて切り替える。
+ * Duo Slate の入力ハンドラを、いま前面のアプリに合わせて切り替える。
  *
- * ・Duo Cruise が前面 → Duo モード(CarPlay・YouTube・操作盤。DuoActivity の窓の中を操作)
+ * ・Duo Cruise が前面 → Duo モード(CarPlay・YouTube・操作盤。DuoActivity のウィンドウの中を操作)
  * ・それ以外(OTTO のホームや他のアプリ) → 汎用モード(ユーザー補助で、画面のどこでもカーソルで操作)
  *
  * アプリごとのモードは {@link #modeFor()} で決める。あとで作るオリジナルのホームは、ここに1行足すだけ
  * (例: そのパッケージ名のときは別のモード)。
  *
- * 口(47800)は、ここが1つだけ持つ。Duo Cruise を閉じても、ユーザー補助が生きていれば口は開いたまま
- * (汎用モードで使えるように)。両方とも無くなったら口を閉じて Wi-Fi ロックを放す。
+ * ポート(47800)は、ここが1つだけ持つ。Duo Cruise を閉じても、ユーザー補助が生きていればポートは開いたまま
+ * (汎用モードで使えるように)。両方とも無くなったらポートを閉じて Wi-Fi ロックを放す。
  */
 final class PadRouter implements PadServer.Sink {
     enum Mode { DUO, GENERIC }
@@ -23,14 +23,14 @@ final class PadRouter implements PadServer.Sink {
 
     private final Context app;
     private PadServer server;
-    /** Duo Cruise の窓の中を操作する受け口(DuoActivity が出し入れする)。null なら Duo は動いていない。 */
+    /** Duo Cruise のウィンドウの中を操作するハンドラ(DuoActivity が出し入れする)。null なら Duo は動いていない。 */
     private volatile PadServer.Sink duoSink;
-    /** 汎用モードの受け口(ユーザー補助が生きているときだけ)。 */
+    /** 汎用モードのハンドラ(ユーザー補助が生きているときだけ)。 */
     private volatile PadServer.Sink systemSink;
-    /** いちばん前のアプリのパッケージ名(ユーザー補助のイベントで更新。控え)。 */
+    /** いちばん前のアプリのパッケージ名(ユーザー補助のイベントで更新。キャッシュ)。 */
     private volatile String foreground = "";
     private volatile Mode lastMode;
-    /** いま前面のアプリを、その場で確かめる口(ユーザー補助)。イベントより確実。 */
+    /** いま前面のアプリを、その場で確かめる手段(ユーザー補助)。イベントより確実。 */
     private volatile Foreground foregroundSource;
 
     /** いま前面のアプリのパッケージ名を返す。 */
@@ -43,21 +43,21 @@ final class PadRouter implements PadServer.Sink {
 
     private PadRouter(Context c) { app = c.getApplicationContext(); }
 
-    /** 口を開く(まだなら)。 */
+    /** ポートを開く(まだなら)。 */
     synchronized PadServer ensureServer() {
         if (server == null) server = PadServer.shared(app, this);
         server.start();
         return server;
     }
 
-    /** 口。状態(操作している側・CarPlay の Bluetooth)を知らせるのに DuoActivity が使う。 */
+    /** サーバー。状態(操作している側・CarPlay の Bluetooth)を知らせるのに DuoActivity が使う。 */
     synchronized PadServer server() { return ensureServer(); }
 
     void setForeground(String pkg) { if (pkg != null && !pkg.isEmpty()) foreground = pkg; }
 
     void setForegroundSource(Foreground f) { foregroundSource = f; }
 
-    /** いま前面のアプリ。その場で確かめられればそれを、だめなら控えを使う。 */
+    /** いま前面のアプリ。その場で確かめられればそれを、だめならキャッシュを使う。 */
     private String foreground() {
         Foreground f = foregroundSource;
         if (f != null) {
@@ -108,7 +108,7 @@ final class PadRouter implements PadServer.Sink {
     }
 
     @Override public void connected(boolean on, String who) {
-        // つながった/切れたは、どちらの受け口にも知らせる(それぞれが押しかけの状態を片付けられるように)
+        // つながった/切れたは、どちらのハンドラにも知らせる(それぞれが押しかけの状態を片付けられるように)
         if (on) { lastMode = null; pushMode(); }
         PadServer.Sink d = duoSink, s = systemSink;
         if (d != null) d.connected(on, who);

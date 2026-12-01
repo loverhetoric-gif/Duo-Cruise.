@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * DialServer の単体テスト(Mac の Java だけで動く。JUnit は使わない:app/build.gradle は B の持ち場のため)。
+ * DialServer の単体テスト(Mac の Java だけで動く。JUnit は使わない:app/build.gradle は B の担当範囲のため)。
  * 実行方法は apps/duo/app/src/main/java/com/yuki/duocruise/main/tv/README.md を参照。
  */
 public final class DialServerTest {
@@ -82,7 +82,7 @@ public final class DialServerTest {
             String s2 = get(apps);
             check("起動後は running", s2.contains("<state>running</state>") && s2.contains("<link rel=\"run\" href=\"run\"/>"));
 
-            // 7. TV 版からの追加情報(screenId)が XML に出る。悪い文字はエスケープ
+            // 7. TV 向けからの追加情報(screenId)が XML に出る。悪い文字はエスケープ
             HttpURLConnection a = (HttpURLConnection) new URL(apps + "/dial_data").openConnection();
             a.setRequestMethod("POST");
             a.setDoOutput(true);

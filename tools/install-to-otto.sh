@@ -1,6 +1,6 @@
 #!/bin/bash
-# 配信口(duo-releases)の一番新しい版を、無線 adb で OTTO に直接入れる。
-# 使うのは主に「更新アプリの見に行く先を変えたとき」(古い更新アプリは新しい配信口を見ないため)。
+# 配信エンドポイント(duo-releases)の一番新しいバージョンを、無線 adb で OTTO に直接入れる。
+# 使うのは主に「更新アプリの見に行く先を変えたとき」(古い更新アプリは新しい配信エンドポイントを見ないため)。
 # 使い方: OTTO の電源を入れ、Mac と同じネットワークにしてから  bash tools/install-to-otto.sh
 set -euo pipefail
 BASE="https://duo-releases.twilight-star-9d9d.workers.dev"

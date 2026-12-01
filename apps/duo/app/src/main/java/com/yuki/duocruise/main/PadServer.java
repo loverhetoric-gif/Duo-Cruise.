@@ -15,10 +15,10 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 
 /**
- * iPhone のタッチパッドアプリ(Duo Slate)の受け口。
+ * iPhone のタッチパッドアプリ(Duo Slate)のエンドポイント。
  *
  * ・車の中の Wi-Fi(CarPlay と同じ)で、iPhone から直接つながる。外のサーバーは通らない
- * ・Bonjour(_duopad._tcp。iPhone 側と揃える通信上の名前なので旧名のまま)で名乗るので、iPhone は住所を入れなくても見つけられる
+ * ・Bonjour(_duopad._tcp。iPhone 側と揃える通信上の名前なので旧名のまま)で公開するので、iPhone は住所を入れなくても見つけられる
  * ・1行1つの短い文字の指示。遅れを出さないため Nagle を切る(TCP_NODELAY)
  * ・何台つながってもよい(どれからでも操作できる)。前は「新しい方だけ」にしていたが、
  *   2台が互いを切り合って、0.5 秒ごとにつなぎ直しを繰り返した(2026-10-27)
@@ -49,7 +49,7 @@ final class PadServer {
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile boolean running;
     private volatile ServerSocket server;
-    /** つながっている iPhone と、その送り口。 */
+    /** つながっている iPhone と、その送信先。 */
     private final java.util.Map<Socket, OutputStream> clients = new java.util.concurrent.ConcurrentHashMap<>();
     private NsdManager nsd;
     private NsdManager.RegistrationListener reg;
@@ -67,8 +67,8 @@ final class PadServer {
     private static PadServer shared;
 
     /**
-     * アプリに1つだけの受け口。画面を作り直しても口(47800)は開いたまま、届け先だけを新しい画面へ替える
-     * (画面ごとに作ると、前の画面が閉じきる前に口を取り合っていた)。
+     * アプリに1つだけのエンドポイント。画面を作り直してもポート(47800)は開いたまま、届け先だけを新しい画面へ替える
+     * (画面ごとに作ると、前の画面が閉じきる前にポートを取り合っていた)。
      */
     static synchronized PadServer shared(Context c, Sink sink) {
         if (shared == null) shared = new PadServer(c, sink);
@@ -103,7 +103,7 @@ final class PadServer {
         for (Socket c : clients.keySet()) who.append(who.length() == 0 ? "" : ", ").append(c.getInetAddress().getHostAddress());
         return "タッチパッド " + (!clients.isEmpty()
                 ? "接続中 " + clients.size() + "台(" + who + ") 受信" + linesTotal + "件"
-                : running ? "待ち受け中 口=" + PORT : "停止");
+                : running ? "待ち受け中 ポート=" + PORT : "停止");
     }
 
     private void advertise() {
@@ -114,24 +114,24 @@ final class PadServer {
             info.setServiceType(SERVICE_TYPE);
             info.setPort(PORT);
             reg = new NsdManager.RegistrationListener() {
-                @Override public void onServiceRegistered(NsdServiceInfo i) { DuoLog.log("タッチパッド: 名乗り開始 " + i.getServiceName()); }
-                @Override public void onRegistrationFailed(NsdServiceInfo i, int e) { DuoLog.error("タッチパッド: 名乗りに失敗 " + e); }
+                @Override public void onServiceRegistered(NsdServiceInfo i) { DuoLog.log("タッチパッド: サービス登録開始 " + i.getServiceName()); }
+                @Override public void onRegistrationFailed(NsdServiceInfo i, int e) { DuoLog.error("タッチパッド: サービス登録に失敗 " + e); }
                 @Override public void onServiceUnregistered(NsdServiceInfo i) {}
                 @Override public void onUnregistrationFailed(NsdServiceInfo i, int e) {}
             };
             nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, reg);
         } catch (Throwable t) {
-            DuoLog.error("タッチパッド: 名乗れません " + DuoLog.why(t));
+            DuoLog.error("タッチパッド: サービス登録できません " + DuoLog.why(t));
         }
     }
 
     private void acceptLoop() {
         while (running) {
             try (ServerSocket s = new ServerSocket()) {
-                s.setReuseAddress(true); // 作り直したときに、前の口が空くのを待たない
+                s.setReuseAddress(true); // 作り直したときに、前のポートが空くのを待たない
                 s.bind(new InetSocketAddress(PORT));
                 server = s;
-                DuoLog.log("タッチパッド: 待ち受け開始 口=" + PORT);
+                DuoLog.log("タッチパッド: 待ち受け開始 ポート=" + PORT);
                 while (running) {
                     Socket c = s.accept();
                     Thread t = new Thread(() -> serve(c), "DuoSlate-client");

@@ -5,9 +5,9 @@ import android.content.Context;
 import android.content.Intent;
 
 /**
- * 今すぐ確認して、新しい版があれば入れる。
- * 新しい版ができた瞬間に CI が送る合図を、Duo Cruise が受けてここへ届ける(リアルタイムの更新の中継)。
- * 更新アプリ自身も PushListener で同じ合図を待っている。こちらは、更新アプリが Android に止められていたときの起こし役。
+ * 今すぐ確認して、新しいバージョンがあれば入れる。
+ * 新しいバージョンができた瞬間に CI が送る通知を、Duo Cruise が受けてここへ届ける(リアルタイムの更新の中継)。
+ * 更新アプリ自身も PushListener で同じ通知を待っている。こちらは、更新アプリが Android に止められていたときの起こし役。
  * 送れるのは同じ署名のアプリだけ(マニフェストで権限 LOG を要求)。
  */
 public class CheckReceiver extends BroadcastReceiver {

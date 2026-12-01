@@ -1,6 +1,6 @@
 pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
 plugins {
-    // Java 25 の道具(toolchain)が無い時に自動で取ってくる
+    // Java 25 のツール(toolchain)が無い時に自動で取ってくる
     id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
 dependencyResolutionManagement {

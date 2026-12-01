@@ -1,16 +1,16 @@
-# Android 版（Duo Cruise Market・本体）を組み立てて署名し、Upbeater から車へ配る（docs/Upbeater配布_設計書.md）。
-# - 自宅の Mac の実行役（macos）で動く。GitHub Actions は使わない
-# - 配るのは1つのまとめ（duo-bundle.zip：manifest.json・duo-updater.apk・duo-main.apk・戻す用の prev-*.apk）
-# - 版番号（versionCode）は 2000 + Upbeater の実行番号（前の鍵の版 1199〜1201 より必ず大きい）
-# - 署名の鍵は車のアプリと同じ前の本番の鍵（Mac の ~/development/ottocast-work/keys）。リポジトリ・ログに出さない（2026-11-22 変更）
-# - 車の Market に埋め込む Upbeater の公開鍵は、組み立てのたびに Hub の GET /v1/keys から取る
-# - 最初の版を車で確かめるまでは手動実行だけ（確かめたら push を足す：設計書 6 の 7）
+# Android 向け（Duo Cruise Market・本体）をビルドして署名し、Upbeater から車へ配る（docs/Upbeater配布_設計書.md）。
+# - 自宅の Mac のランナー（macos）で動く。GitHub Actions は使わない
+# - 配るのは1つのパッケージ（duo-bundle.zip：manifest.json・duo-updater.apk・duo-main.apk・ロールバック用の prev-*.apk）
+# - バージョン番号（versionCode）は 2000 + Upbeater の実行番号（前のキーのバージョン 1199〜1201 より必ず大きい）
+# - 署名キーは車のアプリと同じ前の本番のキー（Mac の ~/development/ottocast-work/keys）。リポジトリ・ログに出さない（2026-11-22 変更）
+# - 車の Market に埋め込む Upbeater の公開キーは、ビルドのたびに Hub の GET /v1/keys から取る
+# - 最初のバージョンを車で確かめるまでは手動実行だけ（確かめたら push を足す：設計書 6 の 7）
 name: android
 on:
   manual: {}
 jobs:
   build:
-    name: 組み立て・署名・配布
+    name: ビルド・署名・配布
     runs-on: macos
     timeout: 90
     concurrency: { group: duo-android, cancel-in-progress: false }
@@ -24,14 +24,14 @@ jobs:
         with:
           fetch-depth: 0
 
-      # 道具は Mac の全体には入れず、足りないものだけを ~/.duo-cruise/tools に取り寄せる（2回目からは取り寄せない）
-      - name: 道具をそろえる（Java 17・21・25、Gradle、Android SDK）
+      # ツールは Mac の全体には入れず、足りないものだけを ~/.duo-cruise/tools にダウンロードする（2回目からはダウンロードしない）
+      - name: ツールをそろえる（Java 17・21・25、Gradle、Android SDK）
         run: |
           set -euo pipefail
           TOOLS="$HOME/.duo-cruise/tools"
           mkdir -p "$TOOLS"
-          # Java は「その版の JDK（javac を持ち、版が合うもの）」を使う。Mac に無い版は Eclipse Temurin から
-          # ~/.duo-cruise/tools/jdk-<版> に取り寄せる（公開元の SHA-256 と照らし合わせてから使う。Mac の全体には入れない）
+          # Java は「そのバージョンの JDK（javac を持ち、バージョンが合うもの）」を使う。Mac に無いバージョンは Eclipse Temurin から
+          # ~/.duo-cruise/tools/jdk-<バージョン> にダウンロードする（公開元の SHA-256 と照らし合わせてから使う。Mac の全体には入れない）
           ok_jdk() { [ -n "$1" ] && [ -x "$1/bin/javac" ] && "$1/bin/java" -version 2>&1 | grep -qE "version \"$2[\".]"; }
           case "$(uname -m)" in arm64) ARCH=aarch64 ;; x86_64) ARCH=x64 ;; *) echo "この Mac の種類に対応していません：$(uname -m)"; exit 1 ;; esac
           JAVA_PATHS=""
@@ -39,12 +39,12 @@ jobs:
             H="$TOOLS/jdk-$v/Contents/Home"
             ok_jdk "$H" "$v" || H="$(/usr/libexec/java_home -v "$v" 2>/dev/null || true)"
             if ! ok_jdk "$H" "$v"; then
-              echo "Java $v の JDK を取り寄せます（Mac にあったもの：${H:-なし}）"
+              echo "Java $v の JDK をダウンロードします（Mac にあったもの：${H:-なし}）"
               T="$(mktemp -d)"
               curl -fsSL -o "$T/a.json" "https://api.adoptium.net/v3/assets/latest/$v/hotspot?os=mac&architecture=$ARCH&image_type=jdk&vendor=eclipse"
               PICK="$(python3 -c 'import json,sys; p=json.load(open(sys.argv[1]))[0]["binary"]["package"]; print(p["link"], p["checksum"])' "$T/a.json")"
               URL="${PICK%% *}"; SUM="${PICK##* }"
-              case "$URL" in https://github.com/adoptium/*|https://*.adoptium.net/*) ;; *) echo "取り寄せ先が Temurin ではありません：$URL"; exit 1 ;; esac
+              case "$URL" in https://github.com/adoptium/*|https://*.adoptium.net/*) ;; *) echo "ダウンロード先が Temurin ではありません：$URL"; exit 1 ;; esac
               curl -fsSL -o "$T/jdk.tar.gz" "$URL"
               [ "$(shasum -a 256 "$T/jdk.tar.gz" | cut -d' ' -f1)" = "$SUM" ] || { echo "Java $v の SHA-256 が合いません"; exit 1; }
               mkdir -p "$T/x" && tar -xzf "$T/jdk.tar.gz" -C "$T/x"
@@ -52,13 +52,13 @@ jobs:
               mv "$T/x/"*/ "$TOOLS/jdk-$v"
               rm -rf "$T"
               H="$TOOLS/jdk-$v/Contents/Home"
-              ok_jdk "$H" "$v" || { echo "取り寄せた Java $v を使えません"; exit 1; }
+              ok_jdk "$H" "$v" || { echo "ダウンロードした Java $v を使えません"; exit 1; }
             fi
             echo "Java $v：$H"
             JAVA_PATHS="${JAVA_PATHS:+$JAVA_PATHS,}$H"
             [ "$v" = 21 ] && echo "JAVA_HOME=$H" >> "$GITHUB_ENV"
           done
-          # Gradle の設定は、この組み立て専用の置き場所のファイルで渡す（場所に空白があっても崩れない）
+          # Gradle の設定は、このビルド専用の置き場所のファイルで渡す（場所に空白があっても崩れない）
           GH="$HOME/.duo-cruise/gradle-home"
           mkdir -p "$GH"
           printf 'org.gradle.java.installations.paths=%s\norg.gradle.java.installations.auto-download=false\n' "$JAVA_PATHS" > "$GH/gradle.properties"
@@ -66,7 +66,7 @@ jobs:
           # Gradle（Actions のときと同じ 8.14.3。配布元の SHA-256 と照らし合わせてから使う）
           GV=8.14.3
           if [ ! -x "$TOOLS/gradle-$GV/bin/gradle" ]; then
-            echo "Gradle $GV を取り寄せます"
+            echo "Gradle $GV をダウンロードします"
             T="$(mktemp -d)"
             curl -fsSL -o "$T/g.zip" "https://services.gradle.org/distributions/gradle-$GV-bin.zip"
             WANT="$(curl -fsSL "https://services.gradle.org/distributions/gradle-$GV-bin.zip.sha256" | tr -d '[:space:]')"
@@ -77,11 +77,11 @@ jobs:
           fi
           echo "$TOOLS/gradle-$GV/bin" >> "$GITHUB_PATH"
           "$TOOLS/gradle-$GV/bin/gradle" --version | grep -E "^Gradle "
-          # Android SDK（あればそれを使う。無ければ Google の一覧から cmdline-tools を取り寄せ、SHA-1 を照らし合わせる）
+          # Android SDK（あればそれを使う。無ければ Google の一覧から cmdline-tools をダウンロードし、SHA-1 を照らし合わせる）
           SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
           SDKM="$SDK/cmdline-tools/latest/bin/sdkmanager"
           if [ ! -x "$SDKM" ]; then
-            echo "Android SDK の cmdline-tools を取り寄せます：$SDK"
+            echo "Android SDK の cmdline-tools をダウンロードします：$SDK"
             T="$(mktemp -d)"
             curl -fsSL -o "$T/repo.xml" https://dl.google.com/android/repository/repository2-3.xml
             PICK="$(python3 -c 'import sys, xml.etree.ElementTree as ET
@@ -105,24 +105,24 @@ jobs:
           yes | "$SDKM" --licenses > /dev/null || true
           "$SDKM" "platforms;android-34" "platforms;android-37.0" "build-tools;$BT_SIGN" "build-tools;$BT_READ" \
             "ndk;27.0.12077973" "ndk;28.2.13676358" "cmake;3.22.1" > /dev/null
-          echo "道具がそろいました"
-          # 車への即時の知らせの合言葉（ntfy の口）。秘密情報 DUO_PUSH_TOPIC が無ければ、Mac に1回だけ作って覚える
+          echo "ツールがそろいました"
+          # 車への即時通知用のトピック名（ntfy）。秘密情報 DUO_PUSH_TOPIC が無ければ、Mac に1回だけ作って覚える
           TF="$HOME/.duo-cruise/push-topic"
-          if [ -z "${DUO_PUSH_TOPIC:-}" ] && [ ! -s "$TF" ]; then (umask 077; echo "duo-$(openssl rand -hex 16)" > "$TF"); echo "知らせの合言葉を作りました（$TF）"; fi
+          if [ -z "${DUO_PUSH_TOPIC:-}" ] && [ ! -s "$TF" ]; then (umask 077; echo "duo-$(openssl rand -hex 16)" > "$TF"); echo "通知トピック名を作りました（$TF）"; fi
 
-      - name: Upbeater の公開鍵と版番号
+      - name: Upbeater の公開キーとバージョン番号
         run: |
           set -euo pipefail
-          KEYS="$(curl -fsS --max-time 20 "$HUB/v1/keys")" || { echo "Upbeater の公開鍵を取れません（Hub の署名鍵が未設定なら、Upbeater の .upbeater/hub-signing-key.yml を先に実行）"; exit 1; }
+          KEYS="$(curl -fsS --max-time 20 "$HUB/v1/keys")" || { echo "Upbeater の公開キーを取れません（Hub の署名キーが未設定なら、Upbeater の .upbeater/hub-signing-key.yml を先に実行）"; exit 1; }
           PUB="$(printf '%s' "$KEYS" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps({str(k["gen"]): k["jwk"]["x"] for k in d["keys"] if k["status"] != "revoked"}, separators=(",",":")))')"
           REV="$(printf '%s' "$KEYS" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(",".join(str(k["gen"]) for k in d["keys"] if k["status"] == "revoked"))')"
-          [ "$PUB" != "{}" ] || { echo "使える公開鍵がありません"; exit 1; }
-          # 名前は DUO_ で始める。Upbeater の実行役は UPBEATER_ で始まる名前を予約語として GITHUB_ENV から黙って捨てるため、
-          # 以前の UPBEATER_PUBLIC_KEYS は次の手順に届かず、Market が公開鍵なしで組み立てられ、車が版を受け取れなかった(2026-11-23)
+          [ "$PUB" != "{}" ] || { echo "使える公開キーがありません"; exit 1; }
+          # 名前は DUO_ で始める。Upbeater のランナーは UPBEATER_ で始まる名前を予約語として GITHUB_ENV から黙って捨てるため、
+          # 以前の UPBEATER_PUBLIC_KEYS は次の手順に届かず、Market が公開キーなしでビルドされ、車がバージョンを受け取れなかった(2026-11-23)
           echo "DUO_UPBEATER_PUBLIC_KEYS=$PUB" >> "$GITHUB_ENV"
           echo "DUO_UPBEATER_REVOKED_GENERATIONS=$REV" >> "$GITHUB_ENV"
           echo "DUO_UPBEATER_PUB_FIRST=$(printf '%s' "$PUB" | python3 -c 'import json,sys; print(next(iter(json.load(sys.stdin).values())))')" >> "$GITHUB_ENV"
-          echo "公開鍵：$PUB"
+          echo "公開キー：$PUB"
           echo "VC=$((2000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
           if [ -z "${DUO_PUSH_TOPIC:-}" ] && [ -s "$HOME/.duo-cruise/push-topic" ]; then echo "DUO_PUSH_TOPIC=$(cat "$HOME/.duo-cruise/push-topic")" >> "$GITHUB_ENV"; fi
           if [ -f apps/duo/settings.gradle ] || [ -f apps/duo/settings.gradle.kts ]; then echo "HAS_DUO=1" >> "$GITHUB_ENV"; else echo "HAS_DUO=0" >> "$GITHUB_ENV"; fi
@@ -139,13 +139,13 @@ jobs:
         run: |
           set -euo pipefail
           gradle --no-daemon assembleDebug -Pvc=$VC
-          # 公開鍵が本当に埋め込まれたかを確かめる(入っていないと、車は「知らない鍵の署名」で版を受け取れない)
+          # 公開キーが本当に埋め込まれたかを確かめる(入っていないと、車は「未登録のキーの署名」でバージョンを受け取れない)
           # (pipefail の下で grep -q が先に終わると unzip が SIGPIPE で失敗扱いになるので、いったんファイルに出す)
           unzip -p app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' > "$RUNNER_TEMP/market.dex"
           LC_ALL=C grep -a -q -F "$DUO_UPBEATER_PUB_FIRST" "$RUNNER_TEMP/market.dex" \
-            || { echo "Market に Upbeater の公開鍵が入っていません"; exit 1; }
+            || { echo "Market に Upbeater の公開キーが入っていません"; exit 1; }
           rm -f "$RUNNER_TEMP/market.dex"
-          echo "Market に Upbeater の公開鍵が入っていることを確かめました"
+          echo "Market に Upbeater の公開キーが入っていることを確かめました"
 
       - name: Duo Cruise 本体を作る（apps/duo があるときだけ）
         working-directory: apps/duo
@@ -155,41 +155,41 @@ jobs:
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           if [ -f gradlew ]; then chmod +x gradlew; ./gradlew --no-daemon assembleDebug -Pvc=$VC; else gradle --no-daemon assembleDebug -Pvc=$VC; fi
 
-      # 1つ前に配った版の中身を、今と同じ版番号で作り直す（「1つ前の版に戻す」用。中身が変わったアプリだけ）
-      - name: 1つ前の版を作り直す（戻す用）
+      # 1つ前に配ったバージョンの中身を、今と同じバージョン番号で作り直す（「1つ前のバージョンに戻す」用。中身が変わったアプリだけ）
+      - name: 1つ前のバージョンを作り直す（ロールバック用）
         run: |
           set -euo pipefail
           LAST="$HOME/.duo-cruise/last-release-sha"
           mkdir -p prev-out
-          [ -f "$LAST" ] || { echo "1つ前に配った版が無いので、戻す用は作りません"; exit 0; }
+          [ -f "$LAST" ] || { echo "1つ前に配ったバージョンが無いので、ロールバック用は作りません"; exit 0; }
           PREV_SHA="$(cat "$LAST")"
-          git rev-parse -q --verify "$PREV_SHA^{commit}" >/dev/null || { echo "1つ前の版のコミットが見つからないので、戻す用は作りません"; exit 0; }
+          git rev-parse -q --verify "$PREV_SHA^{commit}" >/dev/null || { echo "1つ前のバージョンのコミットが見つからないので、ロールバック用は作りません"; exit 0; }
           echo "PREV_SHA=$PREV_SHA" >> "$GITHUB_ENV"
           git worktree add -f prev-src "$PREV_SHA"
           for app in updater duo; do
             [ -d "prev-src/apps/$app" ] && [ -d "apps/$app" ] || continue
             if git diff --quiet "$PREV_SHA" HEAD -- "apps/$app"; then echo "$app: 中身が同じなので省きます"; continue; fi
-            echo "$app: 1つ前の中身を版番号 $VC で作り直します"
+            echo "$app: 1つ前の中身をバージョン番号 $VC で作り直します"
             (
               cd "prev-src/apps/$app"
-              # 1つ前の中身が古い名前(UPBEATER_PUBLIC_KEYS)で鍵を読む版でも、鍵が入るようにする(この手順の中だけで渡す)
+              # 1つ前の中身が古い名前(UPBEATER_PUBLIC_KEYS)でキーを読むバージョンでも、キーが入るようにする(この手順の中だけで渡す)
               export UPBEATER_PUBLIC_KEYS="${DUO_UPBEATER_PUBLIC_KEYS:-}" UPBEATER_REVOKED_GENERATIONS="${DUO_UPBEATER_REVOKED_GENERATIONS:-}"
               echo "sdk.dir=$ANDROID_HOME" > local.properties
               if [ -f gradlew ]; then chmod +x gradlew; ./gradlew --no-daemon assembleDebug -Pvc=$VC; else gradle --no-daemon assembleDebug -Pvc=$VC; fi
             ) && cp "prev-src/apps/$app/app/build/outputs/apk/debug/app-debug.apk" "prev-out/$app.apk" \
-              || echo "$app: 1つ前の中身を作れませんでした（戻す用から省きます）"
+              || echo "$app: 1つ前の中身を作れませんでした（ロールバック用から省きます）"
           done
 
-      - name: 署名して、まとめを作る
+      - name: 署名して、パッケージを作る
         run: |
           set -euo pipefail
-          # 車のアプリと同じ鍵(前の本番の鍵)で署名する。2026-11-22 利用者の決定: 車(P3 PRO)の 1213 版はこの鍵で、
-          # 11/14 に作った新しい鍵(~/.duo-cruise/signing)で署名すると、車で消して入れ直す(設定が消える)ことになるため。
+          # 車のアプリと同じキー(前の本番のキー)で署名する。2026-11-22 利用者の決定: 車(P3 PRO)のバージョン 1213 はこのキーで、
+          # 11/14 に作った新しいキー(~/.duo-cruise/signing)で署名すると、車で消して入れ直す(設定が消える)ことになるため。
           # 取り違えを防ぐため、署名した証明書の SHA-256 が車のものと同じかを確かめる
           KS="$HOME/development/ottocast-work/keys/mx-release.jks"
           KS_PASS_FILE="$HOME/development/ottocast-work/keys/mx-release-password.txt"
           CAR_CERT="81c08c02c306e794bf23b9910730733ac2651c9bcb514d9fe3b62dac498f4da4"
-          [ -f "$KS" ] && [ -f "$KS_PASS_FILE" ] || { echo "車のアプリの署名の鍵がありません: $KS"; exit 1; }
+          [ -f "$KS" ] && [ -f "$KS_PASS_FILE" ] || { echo "車のアプリの署名キーがありません: $KS"; exit 1; }
           export KS_PASS="$(cat "$KS_PASS_FILE")"
           BT="$ANDROID_HOME/build-tools/$BT_SIGN"
           rm -rf out && mkdir -p out
@@ -199,7 +199,7 @@ jobs:
               --v4-signing-enabled false --out "out/$2" "$RUNNER_TEMP/aligned.apk"
             "$BT/apksigner" verify "out/$2"
             "$BT/apksigner" verify --print-certs "out/$2" | grep -q "SHA-256 digest: $CAR_CERT" \
-              || { echo "$2: 車のアプリと違う鍵で署名されました"; exit 1; }
+              || { echo "$2: 車のアプリと違うキーで署名されました"; exit 1; }
           }
           sign apps/updater/app/build/outputs/apk/debug/app-debug.apk duo-updater.apk
           if [ "$HAS_DUO" = 1 ]; then sign apps/duo/app/build/outputs/apk/debug/app-debug.apk duo-main.apk; fi
@@ -217,16 +217,16 @@ jobs:
           install:
             package: com.yuki.duocruise.updater
 
-      # 配れたら、この版を「1つ前の版」として覚える（次の組み立てで戻す用を作るため）
-      - name: 配った版を覚える
+      # 配れたら、このバージョンを「1つ前のバージョン」として覚える（次のビルドでロールバック用を作るため）
+      - name: 配ったバージョンを覚える
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.duo-cruise"
           git rev-parse HEAD > "$HOME/.duo-cruise/last-release-sha"
           echo "配りました：versionCode $VC（$(git rev-parse --short HEAD)）"
 
-      # リアルタイムの更新：車の Duo Cruise が待っている口（ntfy.sh）へ「check」を送る（中身は check の一言だけ）
-      - name: 車に新しい版を知らせる
+      # リアルタイムの更新：車の Duo Cruise が購読している通知トピック（ntfy.sh）へ「check」を送る（中身は check の一言だけ）
+      - name: 車に新しいバージョンを知らせる
         continue-on-error: true
         run: |
-          if [ -n "${DUO_PUSH_TOPIC:-}" ]; then curl -fsS -d check "https://ntfy.sh/$DUO_PUSH_TOPIC" >/dev/null && echo "知らせました"; else echo "知らせの合言葉が無いので知らせません（車は15分ごとに確かめます）"; fi
+          if [ -n "${DUO_PUSH_TOPIC:-}" ]; then curl -fsS -d check "https://ntfy.sh/$DUO_PUSH_TOPIC" >/dev/null && echo "通知しました"; else echo "通知トピック名が無いので通知しません（車は15分ごとに確かめます）"; fi

@@ -9,13 +9,13 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 /**
- * リアルタイムの更新(更新アプリ自身が待つ側)。新しい版ができた瞬間に CI が送る合図を待ち、届いたらすぐ確認する。
+ * リアルタイムの更新(更新アプリ自身が待つ側)。新しいバージョンができた瞬間に CI が送る通知を待ち、届いたらすぐ確認する。
  *
- * ・合図の中継は ntfy.sh。口の名前はビルド時に入る秘密の文字列(BuildConfig.PUSH_TOPIC。Duo Cruise と同じ)
- * ・送られる中身は「check」の一言だけ。受けても起きるのは確認だけで、入るのは Upbeater の署名を確かめた版だけ
- * ・口は開いたまま(1 本の長い HTTP)。切れたら 5 秒から 60 秒まで間をあけながらつなぎ直す
+ * ・通知の中継は ntfy.sh。トピック名はビルド時に入る秘密の文字列(BuildConfig.PUSH_TOPIC。Duo Cruise と同じ)
+ * ・送られる中身は「check」の一言だけ。受けても起きるのは確認だけで、入るのは Upbeater の署名を確かめたバージョンだけ
+ * ・接続は開いたまま(1 本の長い HTTP)。切れたら 5 秒から 60 秒まで間をあけながらつなぎ直す
  * ・更新アプリが Android に止められている間は届かない。そのときは Duo Cruise の中継(CheckReceiver)が起こす
- * ・口の名前が無いビルド(手元で作ったもの)では動かない
+ * ・トピック名が無いビルド(手元で作ったもの)では動かない
  */
 final class PushListener {
     private static Thread thread;
@@ -41,7 +41,7 @@ final class PushListener {
                 h.setReadTimeout(120_000); // ntfy は 45 秒ごとに空の行を送るので、2 分黙ったら切れたとみなす
                 h.setRequestProperty("User-Agent", "DuoCruiseMarket");
                 BufferedReader r = new BufferedReader(new InputStreamReader(h.getInputStream(), StandardCharsets.UTF_8));
-                if (!announced) { UpdLog.add("リアルタイム更新: 新しい版の合図を待ち始めました"); announced = true; }
+                if (!announced) { UpdLog.add("リアルタイム更新: 新しいバージョンの通知を待ち始めました"); announced = true; }
                 wait = 5_000;
                 String line;
                 while ((line = r.readLine()) != null) {

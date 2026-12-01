@@ -27,21 +27,21 @@ object AirPlayHid {
 
     /**
      * Duo Cruise: ダイヤルが CarPlay に効かない件(2026-10-29)を確かめるための切り替え。CarPlay を始める前に決める。
-     * knobBasic=true: 押す・ホーム・戻る・回すだけの簡単な形(Apple の受信機部品の HIDKnobBasic と同じ。2 バイト)。
-     * distinctIds=true: 入力の部品ごとに機器の番号(hidProductID)を分ける(元は全部 1)。
+     * knobBasic=true: 押す・ホーム・戻る・回すだけの簡単な形(Apple の受信機コンポーネントの HIDKnobBasic と同じ。2 バイト)。
+     * distinctIds=true: 入力のコンポーネントごとに機器の番号(hidProductID)を分ける(元は全部 1)。
      */
     @Volatile var knobBasic = false
     @Volatile var distinctIds = false
     /** 試し: 画面の機能(0x02 ダイヤル / 0x04 粗いタッチ / 0x08 細かいタッチ / 0x10 タッチパッド)。 */
     @Volatile var displayFeatures = 0x0A
-    /** 試し: タッチの部品を iPhone に伝えるか。 */
+    /** 試し: タッチのコンポーネントを iPhone に伝えるか。 */
     @Volatile var withTouch = true
-    /** 試し: 部品の名前(uuid)を UUID の形で書くか(元は 16 進の数字だけ)。 */
+    /** 試し: コンポーネントの名前(uuid)を UUID の形で書くか(元は 16 進の数字だけ)。 */
     @Volatile var realUuids = false
     /** 試し: フォーカスの受け渡し(focusTransfer)に対応すると答えるか。 */
     @Volatile var focusTransfer = true
 
-    /** 部品の名前。hidDevices と hidSendReport で同じものを使う。 */
+    /** コンポーネントの名前。hidDevices と hidSendReport で同じものを使う。 */
     fun uidString(uid: Int): String =
         if (realUuids) "2a2a2a2a-0000-4000-8000-%012x".format(uid.toLong() and 0xffffffffL) else uid.toString(16)
 
@@ -102,7 +102,7 @@ object AirPlayHid {
         descriptor: ByteArray,
         displayUuid: String,
     ): Map<String, Any?> = linkedMapOf(
-        // 部品ごとに分けるときは、機器の番号の末尾(1 タッチ / 2 ダイヤル / 3 メディア / 4 電話)を使う
+        // コンポーネントごとに分けるときは、機器の番号の末尾(1 タッチ / 2 ダイヤル / 3 メディア / 4 電話)を使う
         "hidProductID" to if (distinctIds) (uid - TOUCH_HID_UID + 1).toLong() else 1L,
         "hidVendorID" to 2L,
         "hidCountryCode" to 0L,
@@ -139,7 +139,7 @@ object AirPlayHid {
         0x09, 0x38, 0x15, 0x81, 0x25, 0x7f, 0x75, 0x08, 0x95, 0x01, 0x81, 0x06, 0xc0,
     )
 
-    /** 押す・ホーム・戻る・回すだけの形(Apple の受信機部品の HIDKnobBasicCreateDescriptor と同じ並び)。 */
+    /** 押す・ホーム・戻る・回すだけの形(Apple の受信機コンポーネントの HIDKnobBasicCreateDescriptor と同じ並び)。 */
     private val knobBasicDescriptor = descriptor(
         0x05, 0x01, 0x09, 0x08, 0xa1, 0x01,
         0x05, 0x09, 0x09, 0x01, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x01, 0x81, 0x02,

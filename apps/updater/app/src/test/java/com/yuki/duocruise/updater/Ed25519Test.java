@@ -43,7 +43,7 @@ public class Ed25519Test {
             assertFalse("署名を変えたら通らない " + i, Ed25519.verify(pub, msg, s2));
         }
         byte[] p2 = pub.clone(); p2[5] ^= 1;
-        assertFalse("別の鍵では通らない", Ed25519.verify(p2, msg, sig));
+        assertFalse("別のキーでは通らない", Ed25519.verify(p2, msg, sig));
         assertFalse(Ed25519.verify(Arrays.copyOf(pub, 31), msg, sig));
         assertFalse(Ed25519.verify(pub, msg, Arrays.copyOf(sig, 63)));
         assertFalse(Ed25519.verify(null, msg, sig));

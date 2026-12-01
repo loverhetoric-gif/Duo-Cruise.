@@ -25,7 +25,7 @@ import android.view.View;
  * 最後に押すと、文字が引いて、地が透けるように 2 画面が現れ、縁に光がひと巡りして落ち着く。
  */
 final class GuideView extends View {
-    /** ページ: 見出しと本文の文言(res/values-*\/strings.xml)。本文の「操作\t意味」は二段組み。 */
+    /** ページ: 見出しと本文の文言(res/values-*\/strings.xml)。本文の「操作\t意味」は2カラム。 */
     private static final int[][] PAGES = {
         { R.string.g1_t, R.string.g1_b },
         { R.string.g2_t, R.string.g2_b },
@@ -233,11 +233,11 @@ final class GuideView extends View {
         cv.drawText(head, left, y, title);
         y += 30 * dp + body.getTextSize();
         int baseSub = alphaOf(sub);
-        float col = 0; // 二段組みの右の列の位置(左の列のいちばん長い語 ＋ 余白)
+        float col = 0; // 2 カラムの右の列の位置(左の列のいちばん長い語 ＋ 余白)
         for (String l : lines) { int t = l.indexOf('\t'); if (t > 0) col = Math.max(col, body.measureText(l.substring(0, t))); }
         col += 36 * dp;
         for (String l : lines) {
-            int tab = l.indexOf('\t'); // 「操作\t意味」は二段組み。操作は濃く、意味は薄く
+            int tab = l.indexOf('\t'); // 「操作\t意味」は2カラム。操作は濃く、意味は薄く
             if (tab < 0) { body.setColor(sub); body.setAlpha(Math.round(baseSub * a)); cv.drawText(l, left, y, body); }
             else {
                 body.setColor(ink); body.setAlpha(Math.round(255 * a));

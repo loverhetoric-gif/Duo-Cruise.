@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 2画面・操作の計算の単体テスト(JUnit なし。Java だけで動く。app/build.gradle は B の持ち場のため)。
+ * 2画面・操作の計算の単体テスト(JUnit なし。Java だけで動く。app/build.gradle は B の担当範囲のため)。
  *
  *   JH="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
  *   M=apps/duo/app/src/main/java/com/yuki/duocruise/main
@@ -108,7 +108,7 @@ public final class PanesLogicTest {
             boolean overlap = p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3];
             ok(!overlap, name + ": " + i + " と " + j + " が重ならない");
         }
-        System.out.println(name + ": " + g.cols + "列×" + g.rows + "段, ボタン " + g.tileW + "×" + g.tileH);
+        System.out.println(name + ": " + g.cols + "列×" + g.rows + "行, ボタン " + g.tileW + "×" + g.tileH);
     }
 
     static void navigation() {
@@ -123,7 +123,7 @@ public final class PanesLogicTest {
                 ok(all && i == 0, wn[0] + "幅 " + wn[1] + "個 向き" + dir + ": 全部を一巡して元に戻る");
             }
         }
-        PanelGrid g = PanelGrid.compute(740, 480, 8, 1f, 0); // 2列×4段
+        PanelGrid g = PanelGrid.compute(740, 480, 8, 1f, 0); // 2列×4行
         ok(g.move(0, PanelGrid.DOWN) == 2, "740: 下に倒すと真下");
         ok(g.move(0, PanelGrid.RIGHT) == 1, "740: 右に回すと隣");
         ok(g.move(6, PanelGrid.DOWN) == 1, "740: 左列の下端から次の列の上へ");

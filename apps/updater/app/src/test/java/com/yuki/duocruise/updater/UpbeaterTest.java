@@ -26,7 +26,7 @@ import org.json.JSONObject;
 import org.junit.Before;
 import org.junit.Test;
 
-/** Upbeater から受け取る版の決まり(hub/src/manifest.ts の verifyManifest・evaluateManifest と同じ)と、まとめの取り出し。 */
+/** Upbeater から受け取るバージョンの決まり(hub/src/manifest.ts の verifyManifest・evaluateManifest と同じ)と、パッケージの取り出し。 */
 public class UpbeaterTest {
     static final String APP = "11111111-2222-3333-4444-555555555555";
     static final long NOW = 1_800_000_000_000L;
@@ -76,7 +76,7 @@ public class UpbeaterTest {
     @Test public void rejectsBadSignaturesAndKeys() throws Exception {
         KeyPair other = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
         rejects(sign(body(5), 1, other), 0, "署名が合いません");
-        rejects(sign(body(5), 2, key), 0, "知らない鍵");
+        rejects(sign(body(5), 2, key), 0, "未登録のキー");
         JSONObject s = sign(body(5), 1, key);
         Set<Integer> revoked = new HashSet<>(Collections.singleton(1));
         try { Upbeater.accept(s, trusted, revoked, APP, 0, NOW); fail(); } catch (Exception e) { assertTrue(e.getMessage().contains("失効")); }
@@ -100,19 +100,19 @@ public class UpbeaterTest {
     }
 
     @Test public void rollbackNeedsSignedInstruction() throws Exception {
-        rejects(sign(body(5), 1, key), 5, "同じ版");
-        rejects(sign(body(3), 1, key), 5, "巻き戻しの指示の無い古い版");
-        rejects(sign(body(3).put("rollback", new JSONObject().put("to_seq", 2)), 1, key), 5, "巻き戻しの指示の無い古い版");
+        rejects(sign(body(5), 1, key), 5, "同じバージョン");
+        rejects(sign(body(3), 1, key), 5, "巻き戻しの指示の無い古いバージョン");
+        rejects(sign(body(3).put("rollback", new JSONObject().put("to_seq", 2)), 1, key), 5, "巻き戻しの指示の無い古いバージョン");
         Upbeater.Offer o = Upbeater.accept(sign(body(3).put("rollback", new JSONObject().put("to_seq", 3)), 1, key), trusted, Collections.<Integer>emptySet(), APP, 5, NOW);
         assertTrue(o.rollback);
         assertEquals(3, o.seq);
     }
 
     /**
-     * Upbeater の Hub と同じ作り方(hub/scripts/signing-key.mjs の鍵・WebCrypto の Ed25519・base64url)で署名した値。
-     * 使い捨ての鍵なので、リポジトリに置いてよい。Hub の署名を Java の確かめで通せることを確かめる。
+     * Upbeater の Hub と同じ作り方(hub/scripts/signing-key.mjs のキー・WebCrypto の Ed25519・base64url)で署名した値。
+     * 使い捨てのキーなので、リポジトリに置いてよい。Hub の署名を Java の確かめで通せることを確かめる。
      * 2026-11-23: Hub の住所を独自ドメイン(upbeater.loverhetoric.com)に変えたため、取得先をその住所にして
-     * Hub の signManifest と同じ手順(WebCrypto の Ed25519・JSON・base64url)で新しい使い捨ての鍵で署名し直した。
+     * Hub の signManifest と同じ手順(WebCrypto の Ed25519・JSON・base64url)で新しい使い捨てのキーで署名し直した。
      */
     static final String HUB_PUB = "bRB87qCd6Kh9JBE0cmgPdSeshig9pclCc8iECpGABf8";
     static final String HUB_SIGNED = "{\"payload\":\"eyJ2IjoxLCJhcHBfaWQiOiIxMTExMTExMS0yMjIyLTMzMzMtNDQ0NC01NTU1NTU1NTU1NTUiLCJvcyI6ImFuZHJvaWQiLCJzZXEiOjcsImNvbW1pdF9zaGEiOiJhYmMiLCJyZWxlYXNlX2lkIjoiciIsInNoYTI1NiI6ImFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWIiLCJzaXplIjoxMjM0LCJ1cmwiOiJodHRwczovL3VwYmVhdGVyLmxvdmVyaGV0b3JpYy5jb20vdjEvYXJ0aWZhY3RzLzAwMDAwMDAwLTAwMDAtMDAwMC0wMDAwLTAwMDAwMDAwMDAwMD90PXgiLCJpc3N1ZWRfYXQiOjEsImV4cGlyZXNfYXQiOjQxMDI0NDQ4MDAwMDAsImtleV9nZW5lcmF0aW9uIjoxfQ\",\"signature\":\"UtfrnSUNDvoOnUwQxfr4CJWMQYUNeDB77T-5Fnss6zUGByXVDZ3bJaq6T0EQtfMjnv9VzUechoJPe9vzSrTNCQ\",\"key_generation\":1}";

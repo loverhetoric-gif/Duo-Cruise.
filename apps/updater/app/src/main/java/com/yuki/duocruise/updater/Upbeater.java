@@ -24,11 +24,11 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * Upbeater(自前の配布の仕組み)から新しい版を受け取る(docs/Upbeater配布_設計書.md)。
+ * Upbeater(自前の配布の仕組み)から新しいバージョンを受け取る(docs/Upbeater配布_設計書.md)。
  * ・登録:記録シートの指示 updater:register <コード> で、一回限りのコードを端末のしるし(トークン)に換える
- * ・照合:今の通番を送り、署名つきのマニフェストを受け取る。署名は組み立て時に埋め込んだ公開鍵だけで確かめる
- *   (返事に含まれる公開鍵は信用しない)。決まりは Upbeater の hub/src/manifest.ts と同じ
- * ・取得:まとめ(zip)を取り、SHA-256 と大きさを確かめてから、決まった名前のファイルだけを取り出す
+ * ・チェック:今のシーケンス番号を送り、署名つきのマニフェストを受け取る。署名はビルド時に埋め込んだ公開キーだけで確かめる
+ *   (返事に含まれる公開キーは信用しない)。決まりは Upbeater の hub/src/manifest.ts と同じ
+ * ・取得:パッケージ(zip)を取り、SHA-256 と大きさを確かめてから、決まった名前のファイルだけを取り出す
  * ・報告:導入の結果を知らせる(失敗しても更新は止めない)
  */
 final class Upbeater {
@@ -36,14 +36,14 @@ final class Upbeater {
     /** Upbeater に登録したこのリポジトリの名前(Hub の apps の name と照らし合わせて app_id を決める)。 */
     static final String REPO = "loverhetoric-gif/duo-cruise";
     static final String OS = "android";
-    /** まとめの大きさの上限(本体・更新アプリ・戻す用の版で 1 つ数十 MB)。 */
+    /** パッケージの大きさの上限(本体・更新アプリ・ロールバック用のバージョンで 1 つ数十 MB)。 */
     static final long MAX_BUNDLE = 400L << 20;
     private static final Pattern CODE = Pattern.compile("[A-Za-z0-9-]{4,64}");
     private static final Pattern FILE = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,99}");
 
     private Upbeater() {}
 
-    /** 照合で受け取った、確かめ済みの版。 */
+    /** チェックで受け取った、確かめ済みのバージョン。 */
     static final class Offer {
         long seq;
         String sha256, url, commit;
@@ -59,7 +59,7 @@ final class Upbeater {
 
     static String status(Context c) {
         if (!registered(c)) return "未登録";
-        return "登録済(版 " + appliedSeq(c) + ")";
+        return "登録済(バージョン " + appliedSeq(c) + ")";
     }
 
     // ---------- 登録 ----------
@@ -76,7 +76,7 @@ final class Upbeater {
         return r.optString("device_id");
     }
 
-    /** Hub の apps から、このリポジトリの app_id を探す(配る版がまだ無いときは空)。 */
+    /** Hub の apps から、このリポジトリの app_id を探す(配るバージョンがまだ無いときは空)。 */
     private static String appId(Context c, String token) throws Exception {
         String saved = prefs(c).getString("app_id", "");
         if (!saved.isEmpty()) return saved;
@@ -93,9 +93,9 @@ final class Upbeater {
         return "";
     }
 
-    // ---------- 照合 ----------
+    // ---------- チェック ----------
 
-    /** 今の通番より新しい版(または署名つきの巻き戻し)があれば返す。無ければ null。 */
+    /** 今のシーケンス番号より新しいバージョン(または署名つきの巻き戻し)があれば返す。無ければ null。 */
     static Offer check(Context c) throws Exception {
         String token = prefs(c).getString("token", "");
         if (token.isEmpty()) throw new Exception("Upbeater に未登録です(記録シートの指示 updater:register <コード> で登録します)");
@@ -109,7 +109,7 @@ final class Upbeater {
         return accept(signed, trustedKeys(), revoked(), app, current, System.currentTimeMillis());
     }
 
-    /** 組み立て時に埋め込んだ公開鍵(世代番号 → base64url の 32 バイト)。 */
+    /** ビルド時に埋め込んだ公開キー(世代番号 → base64url の 32 バイト)。 */
     static Map<Integer, byte[]> trustedKeys() throws Exception {
         Map<Integer, byte[]> out = new HashMap<>();
         String raw = BuildConfig.UPBEATER_PUBLIC_KEYS;
@@ -133,28 +133,28 @@ final class Upbeater {
     }
 
     /**
-     * 署名を確かめ、入れてよい版かを決める(hub/src/manifest.ts の verifyManifest・evaluateManifest と同じ決まり)。
-     * 失効した世代・知らない世代・署名の違い・形の違い・別のアプリ・別の OS・期限切れ・同じ版・巻き戻しの指示の無い逆戻りは断る。
+     * 署名を確かめ、入れてよいバージョンかを決める(hub/src/manifest.ts の verifyManifest・evaluateManifest と同じ決まり)。
+     * 失効した世代・知らない世代・署名の違い・形の違い・別のアプリ・別の OS・期限切れ・同じバージョン・巻き戻しの指示の無い逆戻りは断る。
      */
     static Offer accept(JSONObject signed, Map<Integer, byte[]> trusted, Set<Integer> revoked, String app, long current, long now) throws Exception {
         int gen = signed.getInt("key_generation");
-        if (revoked.contains(gen)) throw new Exception("失効した鍵の署名です");
+        if (revoked.contains(gen)) throw new Exception("失効したキーの署名です");
         byte[] pub = trusted.get(gen);
-        if (pub == null) throw new Exception("知らない鍵の署名です(世代 " + gen + ")");
+        if (pub == null) throw new Exception("未登録のキーの署名です(世代 " + gen + ")");
         byte[] payload = b64url(signed.getString("payload"));
         byte[] sig = b64url(signed.getString("signature"));
         if (!Ed25519.verify(pub, payload, sig)) throw new Exception("署名が合いません");
         JSONObject b = new JSONObject(new String(payload, StandardCharsets.UTF_8));
         if (b.optInt("v") != 1 || b.optInt("key_generation", -1) != gen) throw new Exception("マニフェストの形が違います");
-        if (!app.equals(b.optString("app_id"))) throw new Exception("別のアプリの版です");
-        if (!OS.equals(b.optString("os"))) throw new Exception("別の OS の版です");
+        if (!app.equals(b.optString("app_id"))) throw new Exception("別のアプリのバージョンです");
+        if (!OS.equals(b.optString("os"))) throw new Exception("別の OS のバージョンです");
         if (!(b.getLong("expires_at") > now)) throw new Exception("期限の切れたマニフェストです(端末の時計を確かめてください)");
         Offer o = new Offer();
         o.seq = b.getLong("seq");
         JSONObject rb = b.optJSONObject("rollback");
         if (o.seq <= current) {
-            if (o.seq == current) throw new Exception("同じ版です");
-            if (rb == null || rb.optLong("to_seq", -1) != o.seq) throw new Exception("巻き戻しの指示の無い古い版です");
+            if (o.seq == current) throw new Exception("同じバージョンです");
+            if (rb == null || rb.optLong("to_seq", -1) != o.seq) throw new Exception("巻き戻しの指示の無い古いバージョンです");
             o.rollback = true;
         }
         o.sha256 = b.getString("sha256").toLowerCase(Locale.ROOT);
@@ -169,7 +169,7 @@ final class Upbeater {
 
     // ---------- 取得 ----------
 
-    /** まとめを取り、大きさと SHA-256 を確かめて、決まった名前のファイルだけを dir に取り出す。 */
+    /** パッケージを取り、大きさと SHA-256 を確かめて、決まった名前のファイルだけを dir に取り出す。 */
     static void download(Context c, Offer o, File dir) throws Exception {
         File zip = new File(dir.getParentFile(), "bundle-" + o.seq + ".zip");
         HttpURLConnection h = (HttpURLConnection) new URL(o.url).openConnection();
@@ -188,7 +188,7 @@ final class Upbeater {
                 md.update(buf, 0, n);
             }
         } catch (Exception e) { zip.delete(); throw e; }
-        if (total != o.size || !hex(md.digest()).equals(o.sha256)) { zip.delete(); throw new Exception("まとめのハッシュが合いません(破棄しました)"); }
+        if (total != o.size || !hex(md.digest()).equals(o.sha256)) { zip.delete(); throw new Exception("パッケージのハッシュが合いません(破棄しました)"); }
         try { unzip(zip, dir, o.size); } finally { zip.delete(); }
     }
 
@@ -204,19 +204,19 @@ final class Upbeater {
             while ((e = z.getNextEntry()) != null) {
                 if (e.isDirectory()) continue;
                 String name = e.getName();
-                if (!FILE.matcher(name).matches() || ++count > 20) throw new Exception("まとめに想定外のファイルがあります: " + name);
+                if (!FILE.matcher(name).matches() || ++count > 20) throw new Exception("パッケージに想定外のファイルがあります: " + name);
                 File f = new File(dir, name);
                 try (OutputStream out = new FileOutputStream(f)) {
                     int n;
                     while ((n = z.read(buf)) > 0) {
                         written += n;
-                        if (written > limit * 4) throw new Exception("まとめの中身が大きすぎます");
+                        if (written > limit * 4) throw new Exception("パッケージの中身が大きすぎます");
                         out.write(buf, 0, n);
                     }
                 }
             }
         } catch (Exception ex) { deleteTree(dir); throw ex; }
-        if (!new File(dir, "manifest.json").isFile()) { deleteTree(dir); throw new Exception("まとめに manifest.json がありません"); }
+        if (!new File(dir, "manifest.json").isFile()) { deleteTree(dir); throw new Exception("パッケージに manifest.json がありません"); }
     }
 
     static void deleteTree(File f) {

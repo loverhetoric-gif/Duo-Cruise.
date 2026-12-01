@@ -1,4 +1,4 @@
-# Duo Cruise の配信口(個人用 Cloudflare)。公開: cd tools/release-worker && npx wrangler@4 deploy
+# Duo Cruise の配信エンドポイント(個人用 Cloudflare)。公開: cd tools/release-worker && npx wrangler@4 deploy
 # 呼ばれる回数の目安: 車1台が15分ごとに確認 → 月 約2,900回(+ 更新のときのダウンロード数回)
 name = "duo-releases"
 main = "worker.js"

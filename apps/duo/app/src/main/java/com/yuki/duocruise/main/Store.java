@@ -60,7 +60,7 @@ final class Store {
     static int splitYt(Context c) { return SplitGeometry.clampYt(p(c).getInt("splitYt", 50)); }
     static void setSplitYt(Context c, int v) { p(c).edit().putInt("splitYt", SplitGeometry.clampYt(v)).apply(); }
 
-    /** コーナーの小窓の中心(画面に対する割合)。本人がコマンダーで動かした位置。-1 なら既定の場所。 */
+    /** コーナーのPiPの中心(画面に対する割合)。本人がコマンダーで動かした位置。-1 なら既定の場所。 */
     static float pipX(Context c) { return p(c).getFloat("pipX", -1f); }
     static float pipY(Context c) { return p(c).getFloat("pipY", -1f); }
     static void setPipPos(Context c, float x, float y) { p(c).edit().putFloat("pipX", x).putFloat("pipY", y).apply(); }

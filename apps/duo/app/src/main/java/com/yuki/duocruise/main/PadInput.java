@@ -27,15 +27,15 @@ import android.view.View;
  *   t 文字           … 文字を打つ(iPhone のキーボードで確定した文字)
  *   x / e            … 1文字消す / 改行(決定)
  *   r 平均 最大 再接続 … iPhone が測った往復の時間(ms)と、つなぎ直した回数(記録に残す)
- *   h 版 名前        … つながった直後のあいさつ
+ *   h バージョン 名前        … つながった直後のあいさつ
  *
- * 押す操作は、画面に指で触れたのと同じ形(タッチ)で、Duo Cruise の土台へ渡す。
+ * 押す操作は、画面に指で触れたのと同じ形(タッチ)で、Duo Cruise の基盤へ渡す。
  * そのため YouTube・CarPlay・操作盤のどれにも同じように届く。
  */
 final class PadInput implements PadServer.Sink {
     interface Host {
         View root();
-        /** 押す・離すを渡す先(土台)。 */
+        /** 押す・離すを渡す先(基盤)。 */
         boolean touch(MotionEvent e);
         void back();
         void globalAction(int action);

@@ -276,8 +276,8 @@ object Iap2ControlMessages {
     }
 
     /**
-     * routeGuidance: Duo Cruise Unlimited Edition。名乗った受け口(番号 0)あてに、ナビの案内を送ってもらう
-     * (0=受け口の番号、1=案内しているアプリの名前、2=そのアプリが案内に対応しているか)。
+     * routeGuidance: Duo Cruise Unlimited Edition。申告したコンポーネント(番号 0)あてに、ナビの案内を送ってもらう
+     * (0=コンポーネントの番号、1=案内しているアプリの名前、2=そのアプリが案内に対応しているか)。
      * false のときは元のまま(中身のない申し込み。iPhone は案内を送ってこない)。
      */
     fun subscriptions(routeGuidance: Boolean = false): List<Iap2Frame> = listOf(

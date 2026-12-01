@@ -17,5 +17,5 @@ open DuoSlate.xcodeproj   # iPhone を選んで ▶
 
 Xcode の 設定 → Accounts に Apple ID を入れておくこと。無料の Apple ID だと7日ごとに入れ直しが要る。
 
-OTTO 側の受け口は apps/duo の PadServer(口 47800、Bonjour _duopad._tcp)と PadInput。
+OTTO 側のエンドポイントは apps/duo の PadServer(ポート 47800、Bonjour _duopad._tcp)と PadInput。
 バンドル ID(com.yuki.duocruise.pad)と Bonjour の名前(_duopad._tcp)は、入っているアプリや OTTO との互換のため旧名のまま。

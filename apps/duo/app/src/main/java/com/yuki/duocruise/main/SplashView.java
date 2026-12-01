@@ -20,11 +20,11 @@ import android.view.animation.LinearInterpolator;
  *
  * ・昼は白地、夜は黒地。どちらにするかは OS のダーク表示に従う
  * ・上にシンボル、下にロゴ。横も縦も中央
- * ・一色版と色付き版を同じ位置・同じ大きさで重ね、一色版を上に置く
- *   色付き版: 0.5〜2.0 秒で透明→不透明 / 一色版: 1.4〜2.9 秒で不透明→透明(どちらも ease-in-out)
+ * ・モノクロバージョンとカラーバージョンを同じ位置・同じ大きさで重ね、モノクロバージョンを上に置く
+ *   カラーバージョン: 0.5〜2.0 秒で透明→不透明 / モノクロバージョン: 1.4〜2.9 秒で不透明→透明(どちらも ease-in-out)
  *   同時に切り替えると途中で濁るので、必ずこの時間差にする
  * ・起動音「ブルーム」を同時に鳴らす(音の中で 0.5 秒から鳴り始める)。設定で切れる
- * ・「アニメーションを減らす」がオンなら動かさず、色付き版をそのまま出す(音も鳴らさない)
+ * ・「アニメーションを減らす」がオンなら動かさず、カラーバージョンをそのまま出す(音も鳴らさない)
  * 演出の後は、面ごと 0.7 秒で滲みながら消える(ぼかしを強めつつ透明に)。同時に、後ろのメイン画面が
  * 滲んだところから澄んで現れる(DuoActivity が受け持つ。CarPlay の枠では、同じシンボルの
  * 「つながるまでの演出」が始まっているので、起動演出が地続きで続いて見える)。
@@ -65,7 +65,7 @@ final class SplashView extends View {
     /**
      * 出す。消え終わったら done を呼ぶ。withSound=false なら音は鳴らさない。
      * 時間は ValueAnimator に任せず自分で測る(「アニメーションを減らす」で ValueAnimator が 0 秒になっても、
-     * 色付き版を見せる時間を保つため)。
+     * カラーバージョンを見せる時間を保つため)。
      */
     void play(boolean withSound, Runnable fading, Runnable done) {
         if (withSound && !still) startSound();
@@ -133,7 +133,7 @@ final class SplashView extends View {
         float mono = 1 - ease((t - 1400) / 1500f); // 1.4〜2.9 秒
         draw(cv, colSym, symBox, col);
         draw(cv, colLogo, logoBox, col);
-        draw(cv, monoSym, symBox, mono);           // 一色版を上に
+        draw(cv, monoSym, symBox, mono);           // モノクロバージョンを上に
         draw(cv, monoLogo, logoBox, mono);
     }
 

@@ -1,16 +1,16 @@
-// Duo Cruise の配信口(GitHub のリリースの代わり)。Cloudflare Worker + R2。読むだけ。
+// Duo Cruise の配信エンドポイント(GitHub のリリースの代わり)。Cloudflare Worker + R2。読むだけ。
 //
 // GitHub 停止中(2026-11-09〜)に、車の Duo Cruise Market(更新アプリ)が見に行く先。
 // 更新アプリは GitHub のリリース API と同じ形の JSON を読むので、同じ形で返す:
-//   GET /releases/latest          … 正式版のうち一番新しいもの
-//   GET /releases?per_page=50     … テスト版も含めた一覧(新しい順)
+//   GET /releases/latest          … 正式リリースのうち一番新しいもの
+//   GET /releases?per_page=50     … テストビルドも含めた一覧(新しい順)
 //   GET /dl/<タグ>/<ファイル>      … APK・manifest.json
 //
 // 中身(R2 バケット duo-releases):
 //   releases.json           … 一覧。GitHub の形(tag_name・prerelease・published_at・assets[])の配列。新しい順
-//   <タグ>/<ファイル>        … 各版のファイル
-// 書き込みは Mac の tools/publish-release.sh(wrangler のログイン)だけ。この Worker には書き込む口が無い。
-// APK は manifest.json の sha256 と署名で端末が確かめるので、読むのに合言葉は付けない(GitHub の公開リリースと同じ)。
+//   <タグ>/<ファイル>        … 各バージョンのファイル
+// 書き込みは Mac の tools/publish-release.sh(wrangler のログイン)だけ。この Worker には書き込む経路が無い。
+// APK は manifest.json の sha256 と署名で端末が確かめるので、読むのにトークンは付けない(GitHub の公開リリースと同じ)。
 
 export default {
   async fetch(request, env) {

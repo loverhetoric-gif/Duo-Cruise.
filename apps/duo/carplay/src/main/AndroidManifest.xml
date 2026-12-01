@@ -30,7 +30,7 @@
         android:required="false" />
 
     <application android:usesCleartextTraffic="true">
-        <!-- 無線 CarPlay の AirPlay 受け口を持つサービス(無線では VPN は張らない) -->
+        <!-- 無線 CarPlay の AirPlay レシーバーを持つサービス(無線では VPN は張らない) -->
         <service
             android:name="com.shilapi.xcertplay.network.CarPlayVpnService"
             android:permission="android.permission.BIND_VPN_SERVICE"

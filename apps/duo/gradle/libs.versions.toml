@@ -1,4 +1,4 @@
-# ビルド道具と部品の版（xcertplay 1.4.2 に合わせる）
+# ビルドビルドツールと依存ライブラリのバージョン（xcertplay 1.4.2 に合わせる）
 [versions]
 agp = "9.3.0"
 androidxCore = "1.19.0"

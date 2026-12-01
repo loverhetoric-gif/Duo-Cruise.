@@ -12,7 +12,7 @@ import android.view.View;
  * 文字は使わない。線と面だけ、角は丸めない。ネオンの色は設定画面の光と同じ。4 秒で一巡してくり返す。
  * ページごとの動き:
  *   メニュー・表示 … 左右の枠の入れ替えとターゲットの光 / 分割比 … 境目が動く / 曲がり角の案内 … 矢印と距離、
- *   地図(小窓) … YouTube が隅へ縮む / 曲がる方向の光 … 曲がる側の縁が灯る / 音量 … 音の波が小さくなる /
+ *   地図(PiP) … YouTube が隅へ縮む / 曲がる方向の光 … 曲がる側の縁が灯る / 音量 … 音の波が小さくなる /
  *   到着 … YouTube が広がる / 一本道 … 道が伸びて YouTube が広がる / 運転中 … 止まると YouTube が広がる /
  *   操作・ボタン … コマンダーの押し込み回数 / ネオン … 縁の光 / システム・車・Wi-Fi・記録 … 画面と電波の印
  */
@@ -153,7 +153,7 @@ final class PanelArt extends View {
         fill.setColor(neon); cvRef.drawRect(cx + u * 2, cy - 2 * dp, cx + u * 2 + bar, cy + 2 * dp, fill);
     }
 
-    /** 小窓: CarPlay が画面いっぱい、YouTube が右下へ縮んで戻る。 */
+    /** PiP: CarPlay が画面いっぱい、YouTube が右下へ縮んで戻る。 */
     private void pip(RectF s) {
         float k = t < 0.6f ? seg(t, 0.08f, 0.4f) : 1 - seg(t, 0.68f, 0.95f);
         a.set(s); inset(a, 4); paneBox(a, false, 0.6f);

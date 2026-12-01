@@ -24,7 +24,7 @@ import com.yuki.duocruise.carplay.Turn;
 
 /**
  * Duo Cruise 本体の画面。1つの画面の中に、左右2つの枠(各 740×480)を持つ。
- * ・左＝CarPlay(B の CarPlayPane)、右＝TV 版 YouTube(D の TvPane)。入れ替え中は逆
+ * ・左＝CarPlay(B の CarPlayPane)、右＝TV 向け YouTube(D の TvPane)。入れ替え中は逆
  * ・入れ替え＝枠の置き直しだけ(YouTube を読み込み直さない)
  * ・操作側の切り替え・枠線・キーの振り分けは、この画面の中で行う(KeyRouter)
  * ・ホーム・タスクは、この画面が前面のときだけユーザー補助(PaneService)が横取りしてここへ渡す
@@ -44,7 +44,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
     private long carRetryMs = CAR_RETRY_MIN_MS;
     // 車では「繋がらないまま分単位待つ」のが致命的なので、待ちの上限は短く(最長 30 秒で必ずつなぎ直しを試す)
     private static final long CAR_RETRY_MIN_MS = 10_000, CAR_RETRY_MAX_MS = 30_000, CAR_WATCH_MS = 5_000;
-    /** CarPlay の見張り。失敗・切断で止まっていたら、待ってから作り直してつなぎ直す。 */
+    /** CarPlay の監視。失敗・切断で止まっていたら、待ってから作り直してつなぎ直す。 */
     private final Runnable carWatch = new Runnable() {
         private long stoppedSince;
         @Override public void run() {
@@ -75,7 +75,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
     private String sizes = "-", insets = "-";
     private GuideView guide;
     private RecMark recMark;
-    /** 新しい版ができた合図を待ち、更新アプリに今すぐ確認を頼む。 */
+    /** 新しいバージョンの公開通知を待ち、更新アプリに今すぐ確認を頼む。 */
     private InstantUpdate instant;
     private final Runnable learnTimeout = () -> {
         if (learnAction != null) { DuoLog.log("割り当ての登録: 時間切れで取りやめ"); cancelLearn(); }
@@ -93,7 +93,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
         ConnLog.init(this);
         ConnLogService.start(this, "画面を開いた");
         ConnLog.event("sys", "screen-open", "restored", b != null);
-        // 二重に開かれたら、前の画面を閉じる(CarPlay の Wi-Fi・Bluetooth とタッチパッドの口を取り合わないように)
+        // 二重に開かれたら、前の画面を閉じる(CarPlay の Wi-Fi・Bluetooth とタッチパッドのポートを取り合わないように)
         DuoActivity old = live;
         if (old != null && old != this && !old.isFinishing()) {
             DuoLog.log("前の Duo Cruise の画面が残っていたので閉じます");
@@ -142,7 +142,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
         ytFit = SplitGeometry.fit169Pct(dm.widthPixels, dm.heightPixels); // この画面で YouTube が 16:9(黒枠なし)になる割合(仮)
         // 本当の値は、実際に並べた枠の大きさから。起動時の画面の情報はナビゲーションバー(下 64px)を除いた高さで、
-        // OTTO(1480×480)では 416px → 16:9 が「ちょうど 50%」になり、どの段でも 50:50 のままだった(11/7 実走)。
+        // OTTO(1480×480)では 416px → 16:9 が「ちょうど 50%」になり、どの設定でも 50:50 のままだった(11/7 実走)。
         root.addOnLayoutChangeListener((v, l0, t0, r0, b0, ol, ot, or, ob) -> {
             int w = v.getWidth() - v.getPaddingLeft() - v.getPaddingRight();
             int h = v.getHeight() - v.getPaddingTop() - v.getPaddingBottom();
@@ -155,7 +155,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
         });
 
         askPermissions();
-        // CarPlay は開いたら自動で始め、失敗・切断したら見張りがつなぎ直す
+        // CarPlay は開いたら自動で始め、失敗・切断したら監視がつなぎ直す
         startCar("開いたので自動で");
         // 走行の記録(Unlimited Edition・本人の検証用)。オンなら GPS の各点・切り替え・CPU/メモリを貯める
         Trace.init(this, traceCtx);
@@ -170,14 +170,14 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
                 if (s == DriveWatch.PARKED && enRoute()) s = DriveWatch.STOPPED;
                 int was = driveState;
                 driveState = s;
-                DuoLog.log("運転の見張り: " + (s == DriveWatch.PARKED ? "駐車" : s == DriveWatch.STOPPED ? "停止" : "走行"));
+                DuoLog.log("運転状態の監視: " + (s == DriveWatch.PARKED ? "駐車" : s == DriveWatch.STOPPED ? "停止" : "走行"));
                 Trace.event("drive", s == DriveWatch.PARKED ? "parked" : s == DriveWatch.STOPPED ? "stopped" : "moving");
                 if (s == DriveWatch.PARKED) Uploader.sweep(this0()); // 駐車したら、貯まった記録をまとめて送る
                 if (s == DriveWatch.MOVING) { driveHeld = false; everMoved = true; carRetryMs = CAR_RETRY_MIN_MS; } // 走り出したら、自動を再開し(50:50→デフォルトへ)、CarPlay の再接続も即リトライへ戻す
                 if (!Store.single(this0())) animateYt(targetYt());
                 modeForDrive(was, s);
             }
-            @Override public void daylight(boolean d) { isDay = d; DuoLog.log("運転の見張り: " + (d ? "昼" : "夜") + "になりました"); }
+            @Override public void daylight(boolean d) { isDay = d; DuoLog.log("運転状態の監視: " + (d ? "昼" : "夜") + "になりました"); }
             @Override public void location(android.location.Location loc) {
                 // 航続距離: 案内中だけ、前の位置からの距離を足していく(開始地点からの累積)
                 boolean guiding = route != null && route.getGuiding();
@@ -195,14 +195,14 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
         instant.start();
         main.postDelayed(carWatch, CAR_WATCH_MS);
         // タッチパッドは、アプリごとにモードを切り替えるルーターに通す
-        // (Duo Cruise 前面＝この窓を操作、それ以外＝ユーザー補助で全体を操作)
+        // (Duo Cruise 前面＝このウィンドウを操作、それ以外＝ユーザー補助で全体を操作)
         PadRouter.get(this).setDuoSink(pad);
         padServer = PadRouter.get(this).server();
         padServer.setState(sideMsg());
         try { tv.start(); } catch (Throwable t) { DuoLog.error("YouTube を始められません: " + DuoLog.why(t)); }
         tv.ambient(Store.ambient(this));
         boolean asHome = getIntent() != null && getIntent().hasCategory(Intent.CATEGORY_HOME);
-        DuoLog.log((BuildConfig.UNLIMITED ? "Duo Cruise Unlimited Edition" : "Duo Cruise") + " を開きました(版 "
+        DuoLog.log((BuildConfig.UNLIMITED ? "Duo Cruise Unlimited Edition" : "Duo Cruise") + " を開きました(バージョン "
                 + DuoLog.version() + (asHome ? "、ホームとして" : "") + ")");
         stateChanged();
     }
@@ -244,7 +244,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
         java.util.List<String> missing = new java.util.ArrayList<>();
         for (String p : Panes.carPermissions())
             if (checkSelfPermission(p) != android.content.pm.PackageManager.PERMISSION_GRANTED) missing.add(p);
-        // 運転の見張り(止まった・駐車)に使う位置
+        // 運転状態の監視(止まった・駐車)に使う位置
         if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             missing.add(android.Manifest.permission.ACCESS_FINE_LOCATION);
         if (missing.isEmpty()) return;
@@ -320,7 +320,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
         setIntent(i);
         boolean home = i != null && i.hasCategory(Intent.CATEGORY_HOME);
         DuoLog.log(home ? "ホームとして開かれました" : "もう一度開かれました");
-        // 見た目の確かめ用(adb から): 案内のテストだけを受ける。ほかの指示は署名で守った受け口からだけ
+        // 見た目の確かめ用(adb から): 案内のテストだけを受ける。ほかの指示は署名で守ったレシーバーからだけ
         String t = i == null ? null : i.getStringExtra("routeTest");
         if (t != null && (t.startsWith("route-test") || t.equals("route-end"))) DuoLog.log(routeTest(t));
         // ダイヤル・描く範囲の自動の試し(adb から)。この 2 つだけを受ける
@@ -441,13 +441,13 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
         if (splitAdjusting) { splitKey(code, action); return; }
         if (panel.getVisibility() == View.VISIBLE) { panel.onKey(ev); return; }
         if (isMediaKey(code)) { mediaTarget().onKey(ev); return; }
-        if (mapEngaged && movePip(code, action)) return; // コーナー中: コマンダーの上下左右で小窓を動かす
+        if (mapEngaged && movePip(code, action)) return; // コーナー中: コマンダーの上下左右でPiPを動かす
         try { active().onKey(ev); }
         catch (Throwable t) { DuoLog.error(active().name() + " へキーを渡せません: " + DuoLog.why(t)); }
     }
 
     /**
-     * コーナーの小窓を、コマンダーの上下左右で動かす(本人の指定)。押した瞬間と押し続け(繰り返し)で動く。
+     * コーナーのPiPを、コマンダーの上下左右で動かす(本人の指定)。押した瞬間と押し続け(繰り返し)で動く。
      * 動かした場所は覚えておき、次のコーナーでもそこに出す。上下左右以外のキーは false(いつもどおり渡す)。
      */
     private boolean movePip(int code, int action) {
@@ -539,7 +539,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
         v.requestFocus();
     }
 
-    /** 操作中の枠に Android が重ねる「選んでいる印」(薄い白)を出さない(本人: 邪魔)。中の部品にも。 */
+    /** 操作中の枠に Android が重ねる「選んでいる印」(薄い白)を出さない(本人: 邪魔)。中のコンポーネントにも。 */
     private static void noFocusHighlight(View v) {
         if (Build.VERSION.SDK_INT >= 26) v.setDefaultFocusHighlightEnabled(false);
         if (v instanceof android.view.ViewGroup) {
@@ -594,7 +594,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
         DuoLog.log("操作する側: " + sideText());
     }
 
-    /** 並べ方(入れ替え・操作側・1画面・操作盤の場所)を土台に伝えて並べ直す。 */
+    /** 並べ方(入れ替え・操作側・1画面・操作盤の場所)を基盤に伝えて並べ直す。 */
     /** いまの(アニメ中の)YouTube 幅の割合。普段は splitYt、ナビ中は navYt に向けて動く。 */
     private int curYt = -1;
     private android.animation.ValueAnimator ytAnim;
@@ -602,8 +602,8 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
     private void applyLayout() {
         if (curYt < 0) curYt = targetYt();
         root.setSingle(Store.single(this));
-        root.setPip(mapEngaged, false); // 小窓は右の空き(曲がり角カードと到着カードの間)。左下は自車と曲がる先を隠していた
-        root.setPipAspect(tv.videoAspect()); // 小窓を動画の形に合わせる(黒い帯を作らない)
+        root.setPip(mapEngaged, false); // PiPは右の空き(曲がり角カードと到着カードの間)。左下は自車と曲がる先を隠していた
+        root.setPipAspect(tv.videoAspect()); // PiPを動画の形に合わせる(黒い帯を作らない)
         root.setPipPos(Store.pipX(this), Store.pipY(this)); // 本人がコマンダーで動かした場所(なければ右の空き)
         root.setRails(railsWanted());  // クルーズ/停車/駐車/案内: YouTube を中央全画面にし、左右の余白へ情報レール
         root.apply(Store.swapped(this), Store.side(this), Store.panelHalf(this), curYt);
@@ -619,7 +619,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
     /**
      * 情報レールを出す場面か。本人の決定: クルーズ(一本道)・停車・駐車・案内で、YouTube を中央 16:9 の
      * 全画面にし、空いた左右の黒余白へ情報(時刻・行き先・目的地まで・到着・航続・進行度／標識)を並べる。
-     * 1画面・コーナー(小窓)・到着(全画面)・手動調整中は出さない。
+     * 1画面・コーナー(PiP)・到着(全画面)・手動調整中は出さない。
      */
     private boolean railsWanted() {
         if (Store.single(this) || mapEngaged || arriveEngaged || driveHeld) return false;
@@ -801,7 +801,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
         return ytFit;                                                   // デフォルト(走行中): YouTube 16:9 + CarPlay を横に
     }
 
-    // ───────── 曲がり角の案内(Duo Cruise Unlimited Edition だけ。リリース版では案内が届かない) ─────────
+    // ───────── 曲がり角の案内(Duo Cruise Unlimited Edition だけ。リリースビルドでは案内が届かない) ─────────
     private final TurnPlan plan = new TurnPlan();
     private Route route;
     /** 曲がり角で地図を表示中 / そのために 1 画面の表示を地図へ切り替えた / 到着後の全画面 / 曲がり角の手前で音量を下げ中。 */
@@ -818,7 +818,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
     private static final long CORNER_TAIL_MS = 2000;
     /** 一度でも走り出したか。起動直後(未走行)は 50:50、走り出したら各ビューへ移る。 */
     private boolean everMoved;
-    /** マップクローズ中(地図を大きく: 分割を反転して CarPlay 大・YouTube 小)。コーナーの手前の予告段。 */
+    /** マップクローズ中(地図を大きく: 分割を反転して CarPlay 大・YouTube 小)。コーナーの手前の予告ステップ。 */
     private boolean mapClose;
     /** マップクローズの接近帯: コーナー発火距離(mapDist)の外側、この距離までを地図強調にする(仮。実走で詰める)。 */
     private static final int MAPCLOSE_BAND_M = 500;
@@ -936,7 +936,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
     }
 
     /**
-     * 地図を表示する: CarPlay を画面いっぱいにし、YouTube は止めずに隅の小窓へ縮める(設定の「元に戻るまでの時間」で戻す)。
+     * 地図を表示する: CarPlay を画面いっぱいにし、YouTube は止めずに隅のPiPへ縮める(設定の「元に戻るまでの時間」で戻す)。
      * 1 画面で CarPlay を出しているときは、もう地図が見えているので何もしない。
      */
     /**
@@ -957,7 +957,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
         Trace.clipHold(); // コーナーは通過するまでクリップを止めない(自動停止を取り消す)
         main.removeCallbacks(mapRelease); // 戻すのは、曲がり角を通過して plan.map が外れてから(applyRoute)
         cornerReleasing = false;
-        DuoLog.log("曲がり角の案内: CarPlay を全画面にし、YouTube を小窓にしました");
+        DuoLog.log("曲がり角の案内: CarPlay を全画面にし、YouTube をPiPにしました");
     }
 
     /**
@@ -1054,7 +1054,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
     /** テストの案内を出している間(CarPlay がつながっていなくても消さない)。本物の案内が届いたら false。 */
     private boolean routeTesting;
     private String routeTest(String cmd) {
-        if (!BuildConfig.UNLIMITED) return "この版(Duo Cruise)には曲がり角の案内がありません";
+        if (!BuildConfig.UNLIMITED) return "このバージョン(Duo Cruise)には曲がり角の案内がありません";
         String[] p = cmd.trim().split("\\s+");
         routeTesting = !p[0].equals("route-end");
         if (!routeTesting) { onRoute(null); return "案内を終わらせました"; }
@@ -1082,7 +1082,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
 
     // ───────── 自動の切り替えを伝えるモードの帯 ─────────
 
-    /** 運転の見張りの状態が変わったら、対応するモードの帯を出す(自動が効いているときだけ)。 */
+    /** 運転状態の監視の状態が変わったら、対応するモードの帯を出す(自動が効いているときだけ)。 */
     private void modeForDrive(int from, int to) {
         if (from == to || driveHeld) return; // 手動で保っているときは、自動の帯は出さない(嘘になる)
         main.removeCallbacks(stopBand);
@@ -1103,7 +1103,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
         }
     }
 
-    /** 停車の帯を出すのを、止まってから(見張りの 3 秒に加えて)この時間だけ待つ。 */
+    /** 停車の帯を出すのを、止まってから(監視の 3 秒に加えて)この時間だけ待つ。 */
     private static final long STOP_BAND_DELAY_MS = 5000;
     /** 停車・駐車の帯を出した(走り出したら「走行/クルーズ」の帯で戻りを知らせる)。 */
     private boolean stopBandShown;
@@ -1377,7 +1377,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
     }
 
     // ───────── 設定(メニューから) ─────────
-    /** 普段の比率を1段変える(50→60→…→100→30→…)。すぐ反映。 */
+    /** 普段の比率を1ステップ変える(50→60→…→100→30→…)。すぐ反映。 */
     @Override public void cycleSplitYt() {
         int v = Store.splitYt(this) + 10; if (v > 100) v = 30;
         Store.setSplitYt(this, v);
@@ -1511,7 +1511,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
                 || s.startsWith("iPhone との接続が終わりました") || s.equals("停止中");
     }
 
-    /** 部品を作り直して、もう一度始める(前の Wi-Fi・Bluetooth・チップは手放してから)。 */
+    /** コンポーネントを作り直して、もう一度始める(前の Wi-Fi・Bluetooth・チップは手放してから)。 */
     private void restartCar() {
         carSounds.clear();
         applyDuck();
@@ -1525,7 +1525,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
 
     @Override public boolean carOn() { return carOn; }
 
-    /** 止めて、チップ・Wi-Fi・Bluetooth を手放す。新しい部品に取り替え、次の「開始」まで何もしない。 */
+    /** 止めて、チップ・Wi-Fi・Bluetooth を手放す。新しいコンポーネントに取り替え、次の「開始」まで何もしない。 */
     void stopCar() {
         DuoLog.log("CarPlay を止めます");
         carOn = false;
@@ -1717,7 +1717,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
                     if (!Store.single(this) && Store.side(this) != side) { Store.setSide(this, side); }
                     toggleSingle();
                     break;
-                case "yt": // 分割比(YouTube の %)。選べる段(0・30〜70・100)にそろえる
+                case "yt": // 分割比(YouTube の %)。選べる値(0・30〜70・100)にそろえる
                     try {
                         int v = Integer.parseInt(a[1]);
                         int snap = v <= 15 ? 0 : v >= 85 ? 100 : Math.max(SplitGeometry.YT_MIN, Math.min(SplitGeometry.YT_MAX, Math.round(v / 5f) * 5));
@@ -1742,7 +1742,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
         else { try { active().scroll(0, steps * 40f); active().scrollEnd(); } catch (Throwable ignored) {} }
     }
 
-    /** MAZDA コマンダー: 倒す・押し込み。キーとして土台へ(メニュー表示中は操作盤、それ以外は操作中の画面)。 */
+    /** MAZDA コマンダー: 倒す・押し込み。キーとして基盤へ(メニュー表示中は操作盤、それ以外は操作中の画面)。 */
     @Override public void commanderKey(int keyCode) {
         long t = SystemClock.uptimeMillis();
         deliver(keyCode, KeyEvent.ACTION_DOWN, t, null);
@@ -1820,7 +1820,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
     }
 
     /**
-     * CarPlay の音の流れが開いた/閉じた(メインスレッド)。YouTube の音量はこれだけで動かす(初版と同じ)。
+     * CarPlay の音の流れが開いた/閉じた(メインスレッド)。YouTube の音量はこれだけで動かす(最初のバージョンと同じ)。
      * ナビの声・通知音: 開いたらすぐ無音へクロスフェードしてスロー、閉じたら 0.3 秒おいて戻す。電話・Siri: 一時停止。
      * iPhone は声を鳴らすときに流れを開き、鳴らし終えると閉じる(コードで受け取る合図。音の大きさは測らない)。
      */
@@ -1983,7 +1983,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
     String command(String cmd) {
         if (cmd.startsWith("tv-")) {
             String r = tv.command(cmd);
-            return r == null ? "YouTube の部品は「" + cmd + "」を扱いません" : r;
+            return r == null ? "YouTube のコンポーネントは「" + cmd + "」を扱いません" : r;
         }
         if (cmd.equals("trace") || cmd.startsWith("trace ")) return traceCommand(cmd);
         if (cmd.equals("connlog")) return ConnLog.where();
@@ -1996,10 +1996,10 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
             case "keys-reset": resetKeys(); return "割り当てを初期値に戻しました: " + keyMap.serialize();
             // 遠くからは「止める」だけ。始めるのは OTTO の画面の操作盤からだけ
             case "car-stop": if (carOn) stopCar(); return "CarPlay は止まっています";
-            case "car-wifi-reset": case "car-maps": { String r = car.command(cmd); return r == null ? "CarPlay の部品がありません" : r; }
+            case "car-wifi-reset": case "car-maps": { String r = car.command(cmd); return r == null ? "CarPlay のコンポーネントがありません" : r; }
             case "route-end": return routeTest(cmd);
             default:
-                if (cmd.startsWith("car-input") || cmd.startsWith("car-area") || cmd.startsWith("car-knob") || cmd.startsWith("car-hidid")) { String r = car.command(cmd); return r == null ? "CarPlay の部品がありません" : r; }
+                if (cmd.startsWith("car-input") || cmd.startsWith("car-area") || cmd.startsWith("car-knob") || cmd.startsWith("car-hidid")) { String r = car.command(cmd); return r == null ? "CarPlay のコンポーネントがありません" : r; }
                 return cmd.startsWith("route-test") ? routeTest(cmd) : null;
         }
     }

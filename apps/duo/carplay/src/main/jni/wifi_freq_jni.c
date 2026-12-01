@@ -1,5 +1,5 @@
 /*
- * Duo Cruise: Wi-Fi の口(例 wlan2)がいま使っている周波数(MHz)を、Linux の nl80211 から読む。
+ * Duo Cruise: Wi-Fi インターフェース(例 wlan2)がいま使っている周波数(MHz)を、Linux の nl80211 から読む。
  * 読むだけ(NL80211_CMD_GET_INTERFACE)。設定は変えない。読めなければ 0 を返す。
  * LocalOnlyHotspot は普通のアプリにチャンネルを教えないため、iPhone に正しいチャンネルを渡すのに使う。
  */

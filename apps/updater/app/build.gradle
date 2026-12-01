@@ -1,6 +1,6 @@
 plugins { id 'com.android.application' }
 def vcode = (project.findProperty('vc') ?: '1').toString().toInteger()
-// 記録シートの受け口の URL(apps/updater/remote.properties の log_url)。空なら送らない
+// 記録シートのエンドポイントの URL(apps/updater/remote.properties の log_url)。空なら送らない
 def remote = new Properties()
 def remoteFile = rootProject.file('remote.properties')
 if (remoteFile.exists()) remoteFile.withInputStream { remote.load(it) }
@@ -16,10 +16,10 @@ android {
         versionCode vcode
         versionName "0.1." + vcode
         buildConfigField "String", "LOG_URL", "\"" + logUrl.replace('"', '') + "\""
-        // リアルタイムの更新の合図の口(ntfy.sh)。CI の秘密 DUO_PUSH_TOPIC から入る(Duo Cruise と同じ)。手元のビルドでは空(使わない)
+        // リアルタイムの更新の通知トピック(ntfy.sh)。CI の秘密 DUO_PUSH_TOPIC から入る(Duo Cruise と同じ)。手元のビルドでは空(使わない)
         buildConfigField "String", "PUSH_TOPIC", "\"" + (System.getenv('DUO_PUSH_TOPIC') ?: '').replace('"', '') + "\""
-        // 受け取り先(Upbeater)と、その署名の公開鍵(世代番号 → base64url)。公開鍵は Upbeater の GET /v1/keys の値を
-        // 組み立てのときに渡す(.upbeater/android.yml)。空なら署名を確かめられないので、何も入れない
+        // 受け取り先(Upbeater)と、その署名の公開キー(世代番号 → base64url)。公開キーは Upbeater の GET /v1/keys の値を
+        // ビルドのときに渡す(.upbeater/android.yml)。空なら署名を確かめられないので、何も入れない
         buildConfigField "String", "UPBEATER_HUB", "\"https://upbeater.loverhetoric.com\""
         buildConfigField "String", "UPBEATER_PUBLIC_KEYS", "\"" + (System.getenv('DUO_UPBEATER_PUBLIC_KEYS') ?: '').replace('\\', '').replace('"', '\\"') + "\""
         buildConfigField "String", "UPBEATER_REVOKED", "\"" + (System.getenv('DUO_UPBEATER_REVOKED_GENERATIONS') ?: '').replaceAll('[^0-9,]', '') + "\""

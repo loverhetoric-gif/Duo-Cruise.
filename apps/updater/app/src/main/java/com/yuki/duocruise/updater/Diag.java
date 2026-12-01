@@ -25,7 +25,7 @@ import java.util.regex.Pattern;
  * 記録シートの「指示」から来る診断。受け付けるのは決まった一覧だけ(任意のコマンドは実行しない)。
  *   updater:state / updater:packages / updater:check / updater:register <コード> / updater:screenshot
  *   updater:play-install <パッケージ名> … Play ストアでそのアプリを検索して頁を開き(market://search?q=pname:)、数分間だけ「インストール」を押す
- *   updater:multiplay-log … 機器の CarPlay(MultiPlay)の部品の記録(logcat)を送る(要 READ_LOGS。adb で許可する)
+ *   updater:multiplay-log … 機器の CarPlay(MultiPlay)のコンポーネントの記録(logcat)を送る(要 READ_LOGS。adb で許可する)
  *   com.yuki.duocruise.main:〜 … 本体へブロードキャスト(キー記録は 2026-10-27 に片付けた)で渡すだけ
  * 結果は kind=result で記録に返す。
  */
@@ -53,7 +53,7 @@ final class Diag {
     }
 
     /**
-     * MultiPlay の CarPlay を受け持つ機器の部品の記録の名前(tag)。アプリの中からは他のプログラムの番号(PID)が
+     * MultiPlay の CarPlay を受け持つ機器のコンポーネントの記録の名前(tag)。アプリの中からは他のプログラムの番号(PID)が
      * 見えないため、名前で絞る(2026-10-29 機器で確認: lylinkservice・com.ap.play は carlife などで出す)。
      */
     private static final String[] MULTIPLAY_TAGS = {"carlife", "lylinkservice", "jlylink", "iAP2Client", "iAP2", "lyscrservice"};
@@ -61,7 +61,7 @@ final class Diag {
     private static final int MULTIPLAY_LOG_MAX = 300_000;
 
     /**
-     * MultiPlay の CarPlay の部品が出した記録(logcat)を、新しい方から上限まで集める。
+     * MultiPlay の CarPlay のコンポーネントが出した記録(logcat)を、新しい方から上限まで集める。
      * コマンダーが Duo Cruise の CarPlay に効かない件(2026-10-29)で、MultiPlay がダイヤルを
      * iPhone にどう伝えているか(hid_des など)を比べるため。読むには READ_LOGS が要る(adb で pm grant)。
      */
@@ -205,7 +205,7 @@ final class Diag {
         StringBuilder sb = new StringBuilder();
         sb.append("端末: ").append(Remote.device()).append(" / Android ").append(Build.VERSION.RELEASE)
                 .append(" (SDK ").append(Build.VERSION.SDK_INT).append(")\n");
-        sb.append("版: 更新 ").append(v(c, BuildConfig.APPLICATION_ID))
+        sb.append("バージョン: 更新 ").append(v(c, BuildConfig.APPLICATION_ID))
                 .append(" / 本体 ").append(v(c, MAIN)).append('\n');
         sb.append("画面: ").append(screen(c)).append('\n');
         sb.append("ネット: ").append(netType(c)).append('\n');
@@ -218,7 +218,7 @@ final class Diag {
         sb.append("送信: 送信待ち ").append(Remote.pending()).append(" 件 / 捨てた ").append(Remote.dropped)
                 .append(" 件 / ").append(Remote.lastSend).append(" / 指示 ").append(Remote.lastPoll).append('\n');
         String w = ConfirmClickService.windows();
-        if (!w.isEmpty()) sb.append("窓:\n").append(w);
+        if (!w.isEmpty()) sb.append("ウィンドウ:\n").append(w);
         String a = MainActivity.lastLayout;
         if (a != null) sb.append("更新アプリの画面: ").append(a).append('\n');
         return sb.toString();
@@ -226,7 +226,7 @@ final class Diag {
 
     /**
      * 入っている全アプリの一覧(読み取りだけ。止めたり無効にしたりはしない)。
-     * 1行1アプリ:パッケージ名 | 表示名 | 版 | システム/更新済みシステム/自分で入れた | 有効/無効 | 窓あり(いま画面に出ている)
+     * 1行1アプリ:パッケージ名 | 表示名 | バージョン | システム/更新済みシステム/自分で入れた | 有効/無効 | ウィンドウあり(いま画面に出ている)
      */
     static String packages(Context c) {
         android.content.pm.PackageManager pm = c.getPackageManager();
@@ -243,9 +243,9 @@ final class Diag {
         }
         sb.append('\n');
         String windows = ConfirmClickService.windowPackages();
-        sb.append("いま窓があるアプリ(更新アプリのユーザー補助から): ")
+        sb.append("いまウィンドウがあるアプリ(更新アプリのユーザー補助から): ")
                 .append(windows == null ? "取れません(ユーザー補助がオフ)" : windows).append('\n');
-        sb.append("パッケージ名 | 表示名 | 版 | 種類 | 状態 | 窓\n");
+        sb.append("パッケージ名 | 表示名 | バージョン | 種類 | 状態 | ウィンドウ\n");
         java.util.List<android.content.pm.PackageInfo> list = pm.getInstalledPackages(
                 android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS);
         java.util.Collections.sort(list, (a, b) -> a.packageName.compareTo(b.packageName));
@@ -263,7 +263,7 @@ final class Diag {
                     .append(upd ? "システム(更新済み)" : sys ? "システム" : "自分で入れた")
                     .append(launcher ? "・ランチャーに出る" : "").append(" | ")
                     .append(ai.enabled ? "有効" : "無効").append(stopped ? "・停止状態" : "").append(" | ")
-                    .append(windows != null && (" " + windows + " ").contains(" " + p.packageName + " ") ? "窓あり" : "")
+                    .append(windows != null && (" " + windows + " ").contains(" " + p.packageName + " ") ? "ウィンドウあり" : "")
                     .append('\n');
         }
         sb.append("合計 ").append(list.size()).append(" 件\n");

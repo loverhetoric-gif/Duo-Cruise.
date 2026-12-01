@@ -5,8 +5,8 @@ import android.content.Context;
 import com.yuki.duocruise.main.DuoLog;
 
 /**
- * TV 版 YouTube の記録。本体の DuoLog に渡す(画面の記録・logcat・更新アプリへの送信は DuoLog が行う)。
- * 文の先頭に「[TV]」を付けて、どの部品の記録か分かるようにする。
+ * TV 向け YouTube の記録。本体の DuoLog に渡す(画面の記録・logcat・更新アプリへの送信は DuoLog が行う)。
+ * 文の先頭に「[TV]」を付けて、どのコンポーネントの記録か分かるようにする。
  */
 public final class TvLog {
     private TvLog() {}

@@ -12,7 +12,7 @@ import java.security.MessageDigest
  * 安全のための決まり(このクラスの中で強制している)：
  * - 書き込みは「読む場所の番号 1 バイト」だけ。番号の後ろにデータを付けない
  * - 番号は読み取り用のレジスタ(0x00〜0x05、0x30〜0x3A)だけ。0x10・0x20・0x21・0x40 は絶対に指定しない
- * - 0x10・0x11 以外の番地(電源・LED・USB の部品)には一切触らない
+ * - 0x10・0x11 以外の番地(電源・LED・USB のコンポーネント)には一切触らない
  * - 自作 CarPlay が動いている間は読まない(チップの取り合いを避ける)
  * - 全体を 2 回読んで比べる。値が変わったら「取り合いの疑い」(MultiPlay が同時に使った可能性)
  */
@@ -115,7 +115,7 @@ object MfiProbe {
         fun describe(address: Int): String {
             if (!responded) return "${hex(address)}: 応答なし ${failure ?: ""}".trim()
             val parts = mutableListOf(
-                "版=${hexOrQ(deviceVersion)}",
+                "バージョン=${hexOrQ(deviceVersion)}",
                 "FW=${hexOrQ(firmware)}",
                 "プロトコル=${protocolMajor ?: "?"}.${protocolMinor ?: "?"}",
                 "ID=${deviceId?.let(::hexBytes) ?: "?"}",

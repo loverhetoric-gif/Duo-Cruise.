@@ -15,7 +15,7 @@ import android.view.View;
 /**
  * CarPlay がつながるまでの演出。CarPlay の枠いっぱいに重ねる。
  *
- * 起動演出と地続きにする: 同じシンボル(夜の素材: 一色版=白・色付き版=黒地用)を同じ重ね方で置き、
+ * 起動演出と地続きにする: 同じシンボル(夜の素材: モノクロバージョン=白・カラーバージョン=黒地用)を同じ重ね方で置き、
  * 「墨が抜けて色が出る」を、ゆっくり行き来させる(3.6 秒で一往復。ease-in-out)。
  * 自分ではほとんど動かない(大きさ・位置は変えない)。その下に、今の様子の文を小さく添える。
  * 映像が届いたら 0.4 秒で溶けて消え、CarPlay の画面が現れる。
@@ -92,7 +92,7 @@ final class CarLoaderView extends View {
     @Override protected void onDraw(Canvas cv) {
         int w = getWidth(), h = getHeight();
         if (w < 2 || h < 2 || mono == null || color == null) return;
-        // 一往復: 前半で色が出て、後半で墨に戻る。色付き版を下、一色版を上に重ねる(起動演出と同じ)
+        // 一往復: 前半で色が出て、後半で墨に戻る。カラーバージョンを下、モノクロバージョンを上に重ねる(起動演出と同じ)
         float k = phase < 0.5f ? ease(phase * 2) : 1 - ease((phase - 0.5f) * 2);
         float side = Math.min(h * 0.34f, w * 0.30f);
         float textH = layoutFor(w).getHeight();
