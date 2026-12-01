@@ -6,13 +6,13 @@
 # 使い方:  bash tools/publish-release.sh test   … テストビルド(「テストビルドを受け取る」がオンの端末だけ)
 #          bash tools/publish-release.sh main   … 正式リリース(main ブランチのときだけ)
 # 前提:
-#   - 送り先の変更を GitLab に push 済み(手元と GitLab が一致していること)
+#   - 送り先の変更を GitHub(origin)に push 済み(手元と GitHub が一致していること)
 #   - この Mac の wrangler が個人用 Cloudflare にログイン済み(npx wrangler whoami)
 #   - 本番の署名キー ~/development/ottocast-work/keys/mx-release.jks(とパスワードの txt)
 #   - Java 21 が ~/.gradle/jdks/temurin-21(更新アプリ用)、Android Studio(本体用)
-#   - 任意:キーチェーン(account gitlab-runner)の duo-push-topic / duo-upload-url / duo-upload-token
-#     (無ければ空で作る。即時の更新の通知・走行記録の送信はしない)
-# ロールバック用(prev-*.apk、1つ前の正式リリースの作り直し)はまだ作らない。
+#   - 任意:キーチェーン(account は既存の保存値のため gitlab-runner のまま)の duo-push-topic / duo-upload-url / duo-upload-token
+#     (無ければ空で作る。即時の更新の通知・走行記録の送信はしない)
+# ロールバック用(prev-*.apk、1つ前の正式リリースの作り直し)はまだ作らない。
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -22,7 +22,7 @@ BRANCH="$(git branch --show-current)"
 [ "$CHANNEL" = test ] || [ "$BRANCH" = main ] || { echo "正式リリースは main で実行してください(今: $BRANCH)"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "未コミットの変更があります"; exit 1; }
 git fetch -q origin "$BRANCH"
-[ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$BRANCH")" ] || { echo "GitLab の $BRANCH と手元が一致しません(push・取り込みを先に)"; exit 1; }
+[ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$BRANCH")" ] || { echo "GitHub の $BRANCH と手元が一致しません(push・取り込みを先に)"; exit 1; }
 
 SDK="$HOME/Library/Android/sdk"
 BT_SIGN="$SDK/build-tools/34.0.0"
