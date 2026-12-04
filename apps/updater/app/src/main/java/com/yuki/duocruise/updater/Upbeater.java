@@ -91,7 +91,11 @@ final class Upbeater {
         if (!saved.isEmpty() && REPO.equalsIgnoreCase(p.getString("app_repo", ""))) return saved;
         JSONObject r = new JSONObject(request("GET", "/v1/devices/apps", token, null, 200));
         String id = findApp(r.optJSONArray("apps"), REPO);
-        if (id.isEmpty()) return "";
+        if (id.isEmpty()) {
+            UpdLog.add("Upbeater に " + REPO + " の配るバージョンが見つかりません(登録の名前・配布先の端末を確かめてください)");
+            return "";
+        }
+        if (!id.equals(saved)) UpdLog.add("Upbeater の登録 " + REPO + " に切り替えました");
         SharedPreferences.Editor e = p.edit().putString("app_id", id).putString("app_repo", REPO);
         if (!id.equals(saved)) e.putLong("applied_seq", 0);
         e.apply();
