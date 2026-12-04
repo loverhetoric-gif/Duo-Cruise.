@@ -63,7 +63,7 @@ MAZDA MX-30 の CarPlay 対応の USB ポートにつないだ OTTOCAST OttoAibo
 
 > 2026-11-14：GitHub Actions を外し、GitHub のリリースも無くなったため、配布を Upbeater に移した（[設計書](Upbeater配布_設計書.md)）。新しい署名キーで作るため、最初の1回だけ車で Market と本体を入れ直す。
 
-1. GitHub(loverhetoric-gif/Duo-Cruise)に変更を入れる
+1. GitHub(loverhetoric-gif/Duo-Cruise.)に変更を入れる
 2. 自宅の Mac のランナー(Upbeater の `.upbeater/android.yml`)が作って署名し、パッケージ(zip)を Upbeater に置く。バージョン番号は 2100 + Upbeater の実行番号(2026-12-05 に 2000 から上げた。実行番号の数え直しのため)
 3. OTTO の Duo Cruise Market が Upbeater から新しいバージョンを取って入れる(署名と SHA-256 を確かめてから)
    - **登録**: 記録シートの指示 `updater:register <コード>`(コードは Claude に頼むと Upbeater が出す。15 分で切れる一回限り)

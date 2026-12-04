@@ -22,6 +22,7 @@ import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Before;
 import org.junit.Test;
@@ -136,6 +137,19 @@ public class UpbeaterTest {
             }
         }
         return z;
+    }
+
+    /** 末尾のピリオドまでがリポジトリ名。古い登録(ピリオドなし)と取り違えない(2026-12-05 の登録替え)。 */
+    @Test public void findsAppByExactRepoName() throws Exception {
+        JSONArray apps = new JSONArray()
+                .put(new JSONObject().put("app_id", "old").put("name", "loverhetoric-gif/duo-cruise"))
+                .put(new JSONObject().put("app_id", "new").put("name", "loverhetoric-gif/duo-cruise."));
+        assertEquals("loverhetoric-gif/duo-cruise.", Upbeater.REPO);
+        assertEquals("new", Upbeater.findApp(apps, Upbeater.REPO));
+        assertEquals("new", Upbeater.findApp(apps, "loverhetoric-gif/Duo-Cruise."));
+        assertEquals("old", Upbeater.findApp(apps, "loverhetoric-gif/duo-cruise"));
+        assertEquals("", Upbeater.findApp(new JSONArray(), Upbeater.REPO));
+        assertEquals("", Upbeater.findApp(null, Upbeater.REPO));
     }
 
     @Test public void unzipsOnlyFlatSafeNames() throws Exception {
