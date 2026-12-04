@@ -19,8 +19,10 @@ import java.security.MessageDigest;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Upbeater から新しいバージョンのパッケージ(zip)を受け取り、入っているアプリより新しければ入れる(docs/Upbeater配布_設計書.md)。
@@ -36,6 +38,39 @@ final class UpdateEngine {
 
     /** この時刻まで、ユーザー補助がインストール確認を自動で押す。 */
     static volatile long autoConfirmUntil = 0;
+    /**
+     * 入れ始めて結果を待っているセッション(パッケージ名 → 待つ期限)。この間は次の確認で捨てない・入れ直さない。
+     * 2026-12-05 車で発生: Market の画面を開くたび(onResume)に確認が走り、確認画面で「更新」を押した直後の
+     * セッションまで「残り」として捨てて、何度押しても INSTALL_FAILED_ABORTED になっていた。
+     */
+    private static final Map<String, Long> IN_FLIGHT = new HashMap<>();
+    static final long IN_FLIGHT_MS = 3 * 60 * 1000;
+
+    static synchronized boolean inFlight(String pkg, long now) {
+        Long until = IN_FLIGHT.get(pkg);
+        return until != null && until > now;
+    }
+
+    /**
+     * 開けなかった確認画面(パッケージ名 → 画面)。裏から開く画面は Android に止められるので
+     * (Background activity start)、Market の画面が前に出た時に開き直す。
+     */
+    private static final Map<String, Intent> CONFIRM = new HashMap<>();
+
+    static synchronized void keepConfirm(String pkg, Intent confirm) { if (pkg != null) CONFIRM.put(pkg, confirm); }
+
+    /** 結果を待っている間に残っている確認画面を取り出す(取り出したものは消す)。 */
+    static synchronized List<Intent> takeConfirms(long now) {
+        List<Intent> out = new ArrayList<>();
+        for (Map.Entry<String, Intent> e : CONFIRM.entrySet()) if (inFlight(e.getKey(), now)) out.add(e.getValue());
+        CONFIRM.clear();
+        return out;
+    }
+
+    static synchronized void markInFlight(String pkg, long until) { IN_FLIGHT.put(pkg, until); }
+
+    /** 結果(成功・失敗)が届いたら、待つのをやめる。 */
+    static synchronized void settled(String pkg) { if (pkg != null) { IN_FLIGHT.remove(pkg); CONFIRM.remove(pkg); } }
     /** 最後の確認の時刻と結果(状態の報告用)。 */
     static volatile String lastResult = "まだ確認していません";
     static volatile String lastRelease = "";
@@ -209,6 +244,11 @@ final class UpdateEngine {
                         UpdLog.add(it.label + ": 最新です (v" + it.installed + ")");
                         continue;
                     }
+                    if (inFlight(it.pkg, System.currentTimeMillis()) && hasSession(c, it.pkg)) {
+                        UpdLog.add(it.label + ": v" + it.versionCode + " をインストール中です(結果を待ちます)");
+                        started++;
+                        continue;
+                    }
                     UpdLog.add(it.label + ": v" + it.installed + " → v" + it.versionCode + " を取得します");
                     long t0 = System.currentTimeMillis();
                     File f = download(c, it);
@@ -304,15 +344,25 @@ final class UpdateEngine {
     static int abandonLeftovers(Context c) {
         PackageInstaller pi = c.getPackageManager().getPackageInstaller();
         int n = 0;
+        long now = System.currentTimeMillis();
         for (PackageInstaller.SessionInfo si : pi.getMySessions()) {
+            if (inFlight(si.getAppPackageName(), now)) continue;   // 結果を待っているものは捨てない
             try { pi.abandonSession(si.getSessionId()); n++; } catch (Exception ignored) {}
         }
         if (n > 0) UpdLog.add("残っていたインストールのセッションを " + n + " 個片付けました");
         return n;
     }
 
+    /** このアプリが作った、そのパッケージのセッションが残っているか。 */
+    static boolean hasSession(Context c, String pkg) {
+        for (PackageInstaller.SessionInfo si : c.getPackageManager().getPackageInstaller().getMySessions())
+            if (pkg.equals(si.getAppPackageName())) return true;
+        return false;
+    }
+
     private static synchronized void install(Context c, File f, Item it) throws Exception {
         PackageInstaller pi = c.getPackageManager().getPackageInstaller();
+        settled(it.pkg);
         abandonLeftovers(c);
         PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         p.setAppPackageName(it.pkg);
@@ -326,10 +376,11 @@ final class UpdateEngine {
                 s.fsync(out);
             }
             autoConfirmUntil = System.currentTimeMillis() + 3 * 60 * 1000;
-            Intent i = new Intent(c, InstallReceiver.class).setAction(ACTION).putExtra("label", it.label);
+            Intent i = new Intent(c, InstallReceiver.class).setAction(ACTION).putExtra("label", it.label).putExtra("pkg", it.pkg);
             PendingIntent pend = PendingIntent.getBroadcast(c, id, i, PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             s.commit(pend.getIntentSender());
             committed = true;
+            markInFlight(it.pkg, System.currentTimeMillis() + IN_FLIGHT_MS);
         } finally {
             if (!committed) try { pi.abandonSession(id); } catch (Exception ignored) {}
         }

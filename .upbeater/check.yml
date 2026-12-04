@@ -1,6 +1,6 @@
 # PR の検査（check）。手元で回せる試験と、tools の構文の確かめを動かす。署名・配布・秘密情報は使わない（配布は android.yml）。
 # - 自宅の Mac のランナー（macos）で動く。GitHub Actions は使わない
-# - Gradle の単体試験：apps/updater（Ed25519Test・UpbeaterTest）と apps/duo（PanesLogicTest・TurnPlanTest・DialServerTest・CorporateMotionTest。JUnit なしの main プログラム）
+# - Gradle の単体試験：apps/updater（Ed25519Test・UpbeaterTest・UpdateEngineTest）と apps/duo（PanesLogicTest・TurnPlanTest・DialServerTest・CorporateMotionTest。JUnit なしの main プログラム）
 # - tools の構文：python は py_compile、worker.js は node --check、sh は bash -n
 # - ツールのそろえ方は android.yml と同じ（Java 17・21・25、Gradle 8.14.3、Android SDK を ~/.duo-cruise/tools に置く）
 name: check

@@ -207,6 +207,12 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         refresh();
+        // 裏で開けなかった確認画面があれば、前に出ている今開く(開いている間は確認を走らせない)
+        java.util.List<Intent> confirms = UpdateEngine.takeConfirms(System.currentTimeMillis());
+        if (!confirms.isEmpty()) {
+            UpdLog.add("開けなかった確認画面を開きます");
+            try { startActivity(confirms.get(0)); return; } catch (Exception e) { UpdLog.add("確認画面を開けません: " + e.getMessage()); }
+        }
         runCheck(false);
     }
 

@@ -15,14 +15,19 @@ public class InstallReceiver extends BroadcastReceiver {
         int st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, -999);
         String label = i.getStringExtra("label");
         String msg = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+        // どのパッケージのセッションか(自分で付けた印。無ければ Android の知らせ)
+        String target = i.getStringExtra("pkg");
+        if (target == null) target = i.getStringExtra(PackageInstaller.EXTRA_PACKAGE_NAME);
         if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
             if (confirm == null) return;
             confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             UpdLog.add(label + ": 確認画面を開きます(自動で押します)");
+            UpdateEngine.keepConfirm(target, confirm);
             try { c.startActivity(confirm); } catch (Exception e) { notifyUser(c, label, confirm); }
         } else if (st == PackageInstaller.STATUS_SUCCESS) {
             String pkg = i.getStringExtra(PackageInstaller.EXTRA_PACKAGE_NAME);
+            UpdateEngine.settled(target);
             String ver = "";
             try { if (pkg != null) ver = " v" + c.getPackageManager().getPackageInfo(pkg, 0).getLongVersionCode(); } catch (Exception ignored) {}
             UpdLog.add(label + ": インストール成功" + ver);
@@ -37,6 +42,7 @@ public class InstallReceiver extends BroadcastReceiver {
                 } catch (Exception e) { UpdLog.add(label + ": 開き直せません " + e.getMessage()); }
             }
         } else {
+            UpdateEngine.settled(target);
             UpdLog.add(label + ": インストール失敗 (" + st + ") " + msg);
         }
     }
