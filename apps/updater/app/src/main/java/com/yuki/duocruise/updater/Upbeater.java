@@ -33,8 +33,12 @@ import java.util.zip.ZipInputStream;
  */
 final class Upbeater {
     static final String HUB = BuildConfig.UPBEATER_HUB;
-    /** Upbeater に登録したこのリポジトリの名前(Hub の apps の name と照らし合わせて app_id を決める)。 */
-    static final String REPO = "loverhetoric-gif/duo-cruise";
+    /**
+     * Upbeater に登録したこのリポジトリの名前(Hub の apps の name と照らし合わせて app_id を決める)。先にあるものを使う。
+     * GitHub のリポジトリ名が「Duo-Cruise.」(末尾に点)に変わり、Upbeater の登録が新しい名前に替わった(古い登録は一時停止。2026-12-05)。
+     * 古い名前は、新しい登録がまだ Hub に無い間だけ使う。
+     */
+    static final String[] REPOS = {"loverhetoric-gif/duo-cruise.", "loverhetoric-gif/duo-cruise"};
     static final String OS = "android";
     /** パッケージの大きさの上限(本体・更新アプリ・ロールバック用のバージョンで 1 つ数十 MB)。 */
     static final long MAX_BUNDLE = 400L << 20;
@@ -72,25 +76,41 @@ final class Upbeater {
         JSONObject r = new JSONObject(request("POST", "/v1/devices/register", null, body.toString(), 201));
         String token = r.getString("token");
         if (!token.startsWith("upb_d_")) throw new Exception("しるしの形が違います");
-        prefs(c).edit().putString("token", token).putString("device_id", r.optString("device_id")).remove("app_id").apply();
+        prefs(c).edit().putString("token", token).putString("device_id", r.optString("device_id")).remove("app_id").remove("app_name").apply();
         return r.optString("device_id");
     }
 
-    /** Hub の apps から、このリポジトリの app_id を探す(配るバージョンがまだ無いときは空)。 */
+    /**
+     * Hub の apps から、このリポジトリの app_id を探す(配るバージョンがまだ無いときは空)。
+     * 覚えた app_id は、いちばん新しい名前(REPOS[0])で見つけたものだけ使い回す。古い名前で覚えたものは毎回探し直し、
+     * 新しい登録に替わったら、前の登録のシーケンス番号を捨てる(登録ごとに番号は数え直しになるため)。
+     */
     private static String appId(Context c, String token) throws Exception {
-        String saved = prefs(c).getString("app_id", "");
-        if (!saved.isEmpty()) return saved;
+        SharedPreferences p = prefs(c);
+        String saved = p.getString("app_id", "");
+        if (!saved.isEmpty() && REPOS[0].equalsIgnoreCase(p.getString("app_name", ""))) return saved;
         JSONObject r = new JSONObject(request("GET", "/v1/devices/apps", token, null, 200));
-        JSONArray apps = r.optJSONArray("apps");
-        for (int i = 0; apps != null && i < apps.length(); i++) {
-            JSONObject a = apps.getJSONObject(i);
-            if (REPO.equalsIgnoreCase(a.optString("name"))) {
-                String id = a.getString("app_id");
-                prefs(c).edit().putString("app_id", id).apply();
-                return id;
+        String[] hit = pickApp(r.optJSONArray("apps"));
+        if (hit == null) return saved;
+        if (!hit[0].equals(saved)) {
+            if (!saved.isEmpty()) UpdLog.add("Upbeater の登録が替わりました(" + hit[1] + ")。前の登録の番号 v" + appliedSeq(c) + " を捨てます");
+            p.edit().putString("app_id", hit[0]).putString("app_name", hit[1]).putLong("applied_seq", 0).apply();
+        } else {
+            p.edit().putString("app_name", hit[1]).apply();
+        }
+        return hit[0];
+    }
+
+    /** apps の中から、REPOS の順でいちばん先に当たるものの {app_id, name}。無ければ null。 */
+    static String[] pickApp(JSONArray apps) throws Exception {
+        for (String want : REPOS) {
+            for (int i = 0; apps != null && i < apps.length(); i++) {
+                JSONObject a = apps.getJSONObject(i);
+                String name = a.optString("name");
+                if (want.equalsIgnoreCase(name) && !a.optString("app_id").isEmpty()) return new String[]{a.getString("app_id"), name};
             }
         }
-        return "";
+        return null;
     }
 
     // ---------- チェック ----------

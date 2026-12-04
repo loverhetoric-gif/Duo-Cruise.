@@ -153,4 +153,21 @@ public class UpbeaterTest {
         try { Upbeater.unzip(zip("duo-main.apk", "A"), dir, 1000); fail(); } catch (Exception e) { assertTrue(e.getMessage().contains("manifest.json")); }
         try { Upbeater.unzip(zip("manifest.json", "{}", "big.apk", "x".repeat(5000)), dir, 1000); fail(); } catch (Exception e) { assertTrue(e.getMessage().contains("大きすぎ")); }
     }
+
+    /** リポジトリ名が「Duo-Cruise.」に変わった後は、新しい登録を先に選ぶ。新しい登録がまだ無い間だけ古い名前を使う。 */
+    @Test public void picksRenamedRegistrationFirst() throws Exception {
+        org.json.JSONArray both = new org.json.JSONArray()
+                .put(new JSONObject().put("app_id", "old").put("name", "loverhetoric-gif/duo-cruise"))
+                .put(new JSONObject().put("app_id", "new").put("name", "loverhetoric-gif/Duo-Cruise."))
+                .put(new JSONObject().put("app_id", "other").put("name", "loverhetoric-gif/warphole."));
+        assertEquals("new", Upbeater.pickApp(both)[0]);
+        org.json.JSONArray oldOnly = new org.json.JSONArray()
+                .put(new JSONObject().put("app_id", "old").put("name", "loverhetoric-gif/duo-cruise"));
+        assertEquals("old", Upbeater.pickApp(oldOnly)[0]);
+        org.json.JSONArray none = new org.json.JSONArray()
+                .put(new JSONObject().put("app_id", "x").put("name", "loverhetoric-gif/duo-cruise-x"))
+                .put(new JSONObject().put("name", "loverhetoric-gif/duo-cruise."));
+        assertEquals(null, Upbeater.pickApp(none));
+        assertEquals(null, Upbeater.pickApp(null));
+    }
 }
