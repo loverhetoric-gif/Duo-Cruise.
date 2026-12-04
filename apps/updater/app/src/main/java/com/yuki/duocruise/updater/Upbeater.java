@@ -33,8 +33,12 @@ import java.util.zip.ZipInputStream;
  */
 final class Upbeater {
     static final String HUB = BuildConfig.UPBEATER_HUB;
-    /** Upbeater に登録したこのリポジトリの名前(Hub の apps の name と照らし合わせて app_id を決める)。 */
-    static final String REPO = "loverhetoric-gif/duo-cruise";
+    /**
+     * Upbeater に登録したこのリポジトリの名前(Hub の apps の name と照らし合わせて app_id を決める)。
+     * 末尾のピリオドまでがリポジトリ名(GitHub の「Duo-Cruise.」)。2026-12-05 に Upbeater の登録が
+     * 「duo-cruise」から「duo-cruise.」に替わったのに、ここが古い名前のままで、車が古い登録だけを見ていた。
+     */
+    static final String REPO = "loverhetoric-gif/duo-cruise.";
     static final String OS = "android";
     /** パッケージの大きさの上限(本体・更新アプリ・ロールバック用のバージョンで 1 つ数十 MB)。 */
     static final long MAX_BUNDLE = 400L << 20;
@@ -76,19 +80,29 @@ final class Upbeater {
         return r.optString("device_id");
     }
 
-    /** Hub の apps から、このリポジトリの app_id を探す(配るバージョンがまだ無いときは空)。 */
+    /**
+     * Hub の apps から、このリポジトリの app_id を探す(配るバージョンがまだ無いときは空)。
+     * 覚えた app_id は、それを探した時のリポジトリ名(app_repo)と組にして持つ。名前が替わったら探し直し、
+     * 別の登録に移った時は、シーケンス番号は登録ごとに 1 から数えるので、入れ終えた番号(applied_seq)も 0 に戻す。
+     */
     private static String appId(Context c, String token) throws Exception {
-        String saved = prefs(c).getString("app_id", "");
-        if (!saved.isEmpty()) return saved;
+        SharedPreferences p = prefs(c);
+        String saved = p.getString("app_id", "");
+        if (!saved.isEmpty() && REPO.equalsIgnoreCase(p.getString("app_repo", ""))) return saved;
         JSONObject r = new JSONObject(request("GET", "/v1/devices/apps", token, null, 200));
-        JSONArray apps = r.optJSONArray("apps");
+        String id = findApp(r.optJSONArray("apps"), REPO);
+        if (id.isEmpty()) return "";
+        SharedPreferences.Editor e = p.edit().putString("app_id", id).putString("app_repo", REPO);
+        if (!id.equals(saved)) e.putLong("applied_seq", 0);
+        e.apply();
+        return id;
+    }
+
+    /** apps の中から、名前が repo と同じ(大文字・小文字は問わない。末尾のピリオドは区別する)ものの app_id。無ければ空。 */
+    static String findApp(JSONArray apps, String repo) throws Exception {
         for (int i = 0; apps != null && i < apps.length(); i++) {
             JSONObject a = apps.getJSONObject(i);
-            if (REPO.equalsIgnoreCase(a.optString("name"))) {
-                String id = a.getString("app_id");
-                prefs(c).edit().putString("app_id", id).apply();
-                return id;
-            }
+            if (repo.equalsIgnoreCase(a.optString("name"))) return a.getString("app_id");
         }
         return "";
     }
