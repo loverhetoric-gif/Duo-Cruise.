@@ -16,7 +16,8 @@ import android.view.View;
 /**
  * 起動の最初に出す LOVE rhetoric のロゴの演出(短縮版)。DuoCruise 自身の起動演出({@link SplashView})の前に重ねる。
  *
- * <p>形と動きは {@link CorporateMotion}(love-rhetoric-brand 第 4 版の shortLogoMotion)。この View は描くだけ。
+ * <p>形と動きは RhetoricISM の共通部品の計算の核({@link CorporateMotion} がつなぐ。love-rhetoric-brand 第 4 版の
+ * shortLogoMotion)。この View は描くだけ(本体は Compose が無いため、Compose の描く部品の代わり。LAUNCH-MOTION §4-2)。
  * <ul>
  *   <li>地は LOVE rhetoric の地(昼は白 #FAFAFA・夜は墨 #141414。OS のダーク表示に従う。RhetoricISM LAUNCH-MOTION §3)。
  *       OS の起動画面も同じ色(res の launch_ground)にして切れ目なくつなぎ、DuoCruise の起動演出(純白・純黒の地)へは溶けて移る。
@@ -63,7 +64,7 @@ final class CorporateView extends View {
         CorporateShapes.parse(CorporateShapes.LETTER_L, sink(letterL));
         word.setFillType(Path.FillType.WINDING);
         t = this.full ? 0 : CorporateMotion.DURATION;
-        CorporateMotion.frame(t, f);
+        CorporateMotion.frame(t, dark, f);
     }
 
     private static CorporateShapes.Sink sink(Path p) {
@@ -110,7 +111,7 @@ final class CorporateView extends View {
                 long eff = e + Math.max(0, skipShift); // 飛ばした分だけ時計を進める
                 if (full) t = Math.min(CorporateMotion.DURATION, eff / 1000.0);
                 contentAlpha = full || still ? 1f : Math.min(1f, e / (float) SHORT_IN_MS);
-                CorporateMotion.frame(t, f);
+                CorporateMotion.frame(t, dark, f);
                 float d = eff <= showMs ? 0f : Math.min(1f, (eff - showMs) / (float) DISSOLVE_MS);
                 if (d > 0 && !announced) { announced = true; if (dissolving != null) dissolving.run(); }
                 float ease = d * d * (3 - 2 * d);
@@ -174,8 +175,7 @@ final class CorporateView extends View {
             cv.translate((float) f.lX, (float) f.lY);
             cv.scale((float) f.lScale, (float) f.lScale);
             cv.translate(0f, (float) f.lRise);
-            paint(CorporateMotion.mix(CorporateMotion.lInsideColor(dark), CorporateMotion.textColor(dark), f.lJoin),
-                    Math.round(a * (float) f.lAlpha));
+            paint(f.lColor, Math.round(a * (float) f.lAlpha));
             cv.drawPath(letterL, fill);
             cv.restoreToCount(s);
         }

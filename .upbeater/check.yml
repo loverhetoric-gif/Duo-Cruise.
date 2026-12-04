@@ -125,7 +125,12 @@ jobs:
           if [ -f gradlew ]; then chmod +x gradlew; ./gradlew --no-daemon compileDebugJavaWithJavac -Pvc=1; else gradle --no-daemon compileDebugJavaWithJavac -Pvc=1; fi
           CLS="app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes"
           RJAR="app/build/intermediates/compile_r_class_jar/debug/generateDebugRFile/R.jar"
-          CP="$CLS:$RJAR:$ANDROID_HOME/platforms/android-34/android.jar"
+          # RhetoricISM の起動演出の計算の核(Kotlin。jp.loverhetoric.rhetoricism)は、AGP の組み込みの Kotlin が別の場所に作る。Kotlin の標準ライブラリも足す
+          KCLS="app/build/intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes"
+          [ -d "$KCLS/jp/loverhetoric/rhetoricism" ] || { echo "起動演出の共通部品(Kotlin)のクラスが見つかりません：$KCLS"; exit 1; }
+          KSTD="$(find "$GRADLE_USER_HOME/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib" -name 'kotlin-stdlib-2.*.jar' ! -name '*-sources.jar' 2>/dev/null | sort -V | tail -1)"
+          [ -n "$KSTD" ] || { echo "Kotlin の標準ライブラリが見つかりません"; exit 1; }
+          CP="$CLS:$KCLS:$KSTD:$RJAR:$ANDROID_HOME/platforms/android-34/android.jar"
           OUT="$RUNNER_TEMP/duo-test-classes"
           rm -rf "$OUT" && mkdir -p "$OUT"
           for t in main.PanesLogicTest main.TurnPlanTest main.tv.DialServerTest main.CorporateMotionTest; do

@@ -11,7 +11,7 @@ public final class CorporateMotionTest {
         CorporateMotion.Frame f = new CorporateMotion.Frame();
 
         // 始め:四角は透明、句点・L は出ていない、アイコンは 2.2 倍で中心
-        CorporateMotion.frame(0, f);
+        CorporateMotion.frame(0, false, f);
         near("t=0 四角は透明", f.fillAlpha, 0);
         near("t=0 句点は出ていない", f.dotAlpha, 0);
         near("t=0 L は出ていない", f.lAlpha, 0);
@@ -23,36 +23,38 @@ public final class CorporateMotionTest {
         near("t=0 アイコンの中心(縦)", cy, CorporateMotion.CENTER_Y, 1.0);
 
         // ① 0.6 秒で四角の色が出そろう
-        CorporateMotion.frame(0.6, f);
+        CorporateMotion.frame(0.6, false, f);
         near("t=0.6 四角は不透明", f.fillAlpha, 1);
-        CorporateMotion.frame(0.3, f);
+        CorporateMotion.frame(0.3, false, f);
         check("t=0.3 四角は浮かぶ途中", f.fillAlpha > 0.2 && f.fillAlpha < 0.8);
 
         // ② 0.9 秒に着地(I2 の句点の位置)、1.04 秒は弾みの頂点(落差の 12% 上)
-        CorporateMotion.frame(0.9, f);
+        CorporateMotion.frame(0.9, false, f);
         near("t=0.9 句点は I2 の位置(縦)", f.dotY, -44.2);
         near("t=0.9 句点は I2 の位置(横)", f.dotX, -19.3);
         near("t=0.9 句点は I2 の大きさ", f.dotScale, 0.667);
         double top = CorporateMotion.ICON_TOP + 85 * 0.667 - 855, h = -44.2 - top;
-        CorporateMotion.frame(1.04, f);
+        CorporateMotion.frame(1.04, false, f);
         near("t=1.04 1 回目の弾みは落差の 12%", f.dotY, -44.2 - h * 0.12, 0.5);
-        CorporateMotion.frame(1.27, f);
+        CorporateMotion.frame(1.27, false, f);
         near("t=1.27 2 回目の弾みは落差の 4%", f.dotY, -44.2 - h * 0.04, 0.5);
-        CorporateMotion.frame(0.5, f);
+        CorporateMotion.frame(0.5, false, f);
         near("t=0.5 句点は枠の上の縁から", f.dotY, top, 0.5);
 
         // ③ L は 2.0 秒で出そろう
-        CorporateMotion.frame(2.0, f);
+        CorporateMotion.frame(2.0, false, f);
         near("t=2.0 L は不透明", f.lAlpha, 1);
         near("t=2.0 L は定位置", f.lRise, 0);
 
         // ⑤ 3.4 秒で完成形(ロゴ＋アイコンの SVG と同じ:変形なし、L はロゴの頭に合流、句点は I4 の印の丸)
-        CorporateMotion.frame(CorporateMotion.DURATION, f);
+        CorporateMotion.frame(CorporateMotion.DURATION, false, f);
         near("完成 アイコンは等倍", f.iconScale, 1);
         near("完成 アイコンは完成の位置(横)", f.iconX, 0);
         near("完成 アイコンは完成の位置(縦)", f.iconY, 0);
         near("完成 ロゴは完成の位置", f.textX, 0);
-        near("完成 L は合流", f.lJoin, 1);
+        check("完成 L はロゴの文字の色(白地は墨)", f.lColor == CorporateMotion.textColor(false));
+        check("完成 L はロゴの文字の色(黒地は生成り)", CorporateMotion.frame(CorporateMotion.DURATION, true, new CorporateMotion.Frame()).lColor == CorporateMotion.textColor(true));
+        check("始め L はアイコンの中の色(白地は生成り)", CorporateMotion.frame(1.5, false, new CorporateMotion.Frame()).lColor == 0xFFF4F2EE);
         near("完成 L は等倍", f.lScale, 1);
         near("完成 L は位置どおり(横)", f.lX, 0);
         near("完成 L は位置どおり(縦)", f.lY, 0);
@@ -61,13 +63,13 @@ public final class CorporateMotionTest {
         near("完成 句点は I4 の大きさ", f.dotScale, 1);
         near("完成 アイコンの右の縁は SVG の四角の右", CorporateMotion.iconRight(f), CorporateMotion.ICON_LEFT + CorporateMotion.SIDE);
         // 完成の後は動かない
-        CorporateMotion.Frame g = CorporateMotion.frame(10, new CorporateMotion.Frame());
+        CorporateMotion.Frame g = CorporateMotion.frame(10, false, new CorporateMotion.Frame());
         near("完成の後も同じ", g.textX + g.iconX + g.dotY + g.lX, 0);
 
         // 動きは途切れない(1/60 秒ごとに、アイコンの位置が大きく跳ばない)
         double maxJump = 0, px = Double.NaN;
         for (int i = 0; i <= 204; i++) {
-            CorporateMotion.frame(i / 60.0, f);
+            CorporateMotion.frame(i / 60.0, false, f);
             if (!Double.isNaN(px)) maxJump = Math.max(maxJump, Math.abs(f.iconX - px));
             px = f.iconX;
         }
@@ -79,11 +81,12 @@ public final class CorporateMotionTest {
         check("黒地の文字は生成り", CorporateMotion.textColor(true) == 0xFFF4F2EE);
         check("白地の印の丸は #D3341F", CorporateMotion.dotColor(false) == 0xFFD3341F);
         check("黒地の印の丸は #C8321E", CorporateMotion.dotColor(true) == 0xFFC8321E);
-        check("色を混ぜる(端)", CorporateMotion.mix(0xFF141414, 0xFFF4F2EE, 1) == 0xFFF4F2EE && CorporateMotion.mix(0xFF141414, 0xFFF4F2EE, 0) == 0xFF141414);
 
-        // 緩急:cubic-bezier の端と中ほど
-        near("緩急 standard の半分", CorporateMotion.curve(CorporateMotion.STANDARD, 0.5), 0.5, 0.001);
-        check("緩急 fall は始めが遅い", CorporateMotion.curve(CorporateMotion.FALL, 0.3) < 0.3);
+        // 共通部品(RhetoricISM の RILaunch)の短縮版を使っている:完成 3.4 秒、2 回目の弾みの下りは fall(前の Java の写しは直線だった)
+        near("完成の時刻は短縮版の 3.4 秒", CorporateMotion.DURATION, 3.4);
+        CorporateMotion.frame(1.315, false, f);
+        double fallMid = f.dotY;
+        check("2 回目の弾みの下りは fall の緩急(始めが遅い。" + Math.round(fallMid * 10) / 10.0 + ")", fallMid < -44.2 - h * 0.04 * 0.5);
 
         // 形:文字と L の形が読める(命令の数)
         int[] n = new int[4];
