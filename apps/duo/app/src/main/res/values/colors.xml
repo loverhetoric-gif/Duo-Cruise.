@@ -1,2 +1,6 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources><color name="ic_bg">#0E1420</color></resources>
+<resources>
+    <color name="ic_bg">#0E1420</color>
+    <!-- 起動の地(LOVE rhetoric の地。RhetoricISM LAUNCH-MOTION §3・§6)。昼は白 #FAFAFA、夜は墨 #141414(values-night)。
+         OS の起動画面と LOVE rhetoric のロゴの演出の地をそろえ、切り替わりで色が跳ねないようにする -->
+    <color name="launch_ground">#FAFAFA</color>
+</resources>

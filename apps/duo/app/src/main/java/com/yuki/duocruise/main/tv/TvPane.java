@@ -82,6 +82,16 @@ public final class TvPane {
     private boolean playing;
     private long lastQualityLog;
     private boolean destroyed;
+    /**
+     * ネットにつながらず読み込めなかったときの読み直し。機器の起動直後は回線(Wi-Fi・携帯)がまだ無く、
+     * youtube.com/tv が ERR_INTERNET_DISCONNECTED で失敗して、右の枠が黒いまま戻らなかった(2026-12-05 01:07 の接続の記録)。
+     * 回線が「使える(validated)」になった時と、念のための時計(3→6→12→24→30 秒)の早い方で読み直す。
+     */
+    private String retryUrl;
+    private int retries;
+    private boolean loadFailed;
+    private android.net.ConnectivityManager.NetworkCallback netCb;
+    private final Runnable retryNow = this::retryLoad;
     /** CarPlay の音(ナビなど)に合わせて下げている音量。1＝そのまま。 */
     private float duck = 1f;
 
@@ -230,6 +240,7 @@ public final class TvPane {
         if (destroyed) return;
         destroyed = true;
         main.removeCallbacksAndMessages(null);
+        stopNetWatch();
         stopDial();
         abandonFocus();
         flushCookies();
@@ -338,6 +349,58 @@ public final class TvPane {
         web.loadUrl(TV_URL);
     }
 
+    // ---------------- ネットが無くて読めなかった時の読み直し ----------------
+
+    private void scheduleRetry(String url) {
+        if (destroyed) return;
+        retryUrl = url;
+        long wait = TvRetry.delayMs(retries);
+        com.yuki.duocruise.main.ConnLog.event("youtube", "retry-wait", "tries", retries, "waitS", wait / 1000);
+        main.removeCallbacks(retryNow);
+        main.postDelayed(retryNow, wait);
+        startNetWatch();
+    }
+
+    private void retryLoad() {
+        if (destroyed || web == null || retryUrl == null) return;
+        main.removeCallbacks(retryNow);
+        retries++;
+        TvLog.state(app, "読み直します(" + retries + " 回目)");
+        web.loadUrl(retryUrl);
+    }
+
+    /** 既定の回線が「使える」になったら、少し待って(切り替わりの揺れを避けて)読み直す。 */
+    private void startNetWatch() {
+        if (netCb != null) return;
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) app.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return;
+            netCb = new android.net.ConnectivityManager.NetworkCallback() {
+                @Override public void onCapabilitiesChanged(android.net.Network n, android.net.NetworkCapabilities c) {
+                    if (!c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)) return;
+                    main.post(() -> {
+                        if (destroyed || retryUrl == null) return;
+                        main.removeCallbacks(retryNow);
+                        main.postDelayed(retryNow, 500);
+                    });
+                }
+            };
+            cm.registerDefaultNetworkCallback(netCb, main);
+        } catch (Throwable t) {
+            netCb = null;
+            TvLog.error(app, "回線の見張りを始められません: " + t);
+        }
+    }
+
+    private void stopNetWatch() {
+        if (netCb == null) return;
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) app.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm != null) cm.unregisterNetworkCallback(netCb);
+        } catch (Throwable ignored) { }
+        netCb = null;
+    }
+
     private final class Client extends WebViewClient {
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             String scheme = r.getUrl().getScheme();
@@ -348,10 +411,20 @@ public final class TvPane {
 
         @Override public void onPageStarted(WebView v, String url, Bitmap favicon) {
             loadState = "読込中";
+            loadFailed = false;
         }
 
         @Override public void onPageFinished(WebView v, String url) {
             if (v != web) return;
+            if (loadFailed) return; // 失敗の画面(読み直しを待っている)
+            if (retries > 0) {
+                com.yuki.duocruise.main.ConnLog.event("youtube", "recovered", "tries", retries);
+                TvLog.state(app, "ネットにつながったので読み込めました(読み直し " + retries + " 回目)");
+            }
+            retries = 0;
+            retryUrl = null;
+            main.removeCallbacks(retryNow);
+            stopNetWatch();
             lastUrl = url == null ? "" : url;
             boolean onTv = isTvUrl(lastUrl);
             loadState = onTv ? "TV 向け" : "TV 向けでない";
@@ -374,6 +447,10 @@ public final class TvPane {
                 loadState = "失敗";
                 com.yuki.duocruise.main.ConnLog.ytError("読み込み失敗 " + e.getErrorCode() + " " + e.getDescription());
                 TvLog.error(app, "読み込み失敗: " + e.getErrorCode() + " " + e.getDescription() + " URL=" + shortUrl(r.getUrl().toString()));
+                if (v == web && TvRetry.isNetError(e.getErrorCode())) {
+                    loadFailed = true;
+                    scheduleRetry(r.getUrl().toString());
+                }
             }
         }
 

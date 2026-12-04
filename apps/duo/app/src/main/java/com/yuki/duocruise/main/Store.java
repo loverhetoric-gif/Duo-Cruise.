@@ -37,6 +37,10 @@ final class Store {
     static boolean modeSeen(Context c, String key) { return p(c).getBoolean("modeSeen_" + key, false); }
     static void setModeSeen(Context c, String key) { p(c).edit().putBoolean("modeSeen_" + key, true).apply(); }
 
+    /** LOVE rhetoric の演出を全編で流した時刻と、その時の版(versionCode)。次の起動で全編か完成形だけかを決める。 */
+    static long corpFullAt(Context c) { return p(c).getLong("corpFullAt", 0); }
+    static int corpFullVer(Context c) { return p(c).getInt("corpFullVer", 0); }
+    static void setCorpFull(Context c, long at, int ver) { p(c).edit().putLong("corpFullAt", at).putInt("corpFullVer", ver).apply(); }
     static boolean bootSound(Context c) { return p(c).getBoolean("bootSound", true); }
     static void setBootSound(Context c, boolean v) { p(c).edit().putBoolean("bootSound", v).apply(); }
 

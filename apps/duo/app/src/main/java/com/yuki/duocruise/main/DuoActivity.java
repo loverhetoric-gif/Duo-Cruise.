@@ -74,6 +74,8 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
     private PaneService service;
     private String sizes = "-", insets = "-";
     private GuideView guide;
+    /** 起動の最初の LOVE rhetoric のロゴの演出(出ている間だけ)。 */
+    private CorporateView corp;
     private RecMark recMark;
     /** 新しいバージョンの公開通知を待ち、更新アプリに今すぐ確認を頼む。 */
     private InstantUpdate instant;
@@ -131,10 +133,21 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
             if (first) guide.prepare();   // 案内の地(演出と同じ色)を先に敷き、演出が消えたら案内が浮かぶ
             stage.addView(splash);
             if (!first) root.setAlpha(0f);  // メイン画面は、起動画面が滲んで消えるのに合わせて現れる
-            splash.play(Store.bootSound(this), () -> { if (!first) revealMain(splash.still()); }, () -> {
+            // 最初に LOVE rhetoric のロゴの演出を重ね、それが溶け始めたら DuoCruise の起動演出を始める。
+            // CarPlay・YouTube・運転状態の監視などの起動の処理は、この間も下で進めている(演出を待たない)
+            long now = System.currentTimeMillis();
+            boolean full = first || CorporateMotion.playFull(now, Store.corpFullAt(this), BuildConfig.VERSION_CODE, Store.corpFullVer(this));
+            corp = new CorporateView(this, full);
+            if (corp.full()) Store.setCorpFull(this, now, BuildConfig.VERSION_CODE);
+            stage.addView(corp);
+            final long bootAt = android.os.SystemClock.uptimeMillis();
+            DuoLog.log("起動演出: LOVE rhetoric " + (corp.full() ? "全編" : corp.still() ? "完成形(動きを減らす)" : "完成形だけ") + " → DuoCruise");
+            CorporateView c = corp;
+            c.play(() -> splash.play(Store.bootSound(this), () -> { if (!first) revealMain(splash.still()); }, () -> {
                 stage.removeView(splash);
+                ConnLog.event("sys", "boot-shown", "ms", android.os.SystemClock.uptimeMillis() - bootAt, "corp", c.full() ? "full" : "short");
                 if (first) guide.reveal(this::guideDone);
-            });
+            }), () -> { stage.removeView(c); if (corp == c) corp = null; });
         } else if (first) main.post(this::showGuide);
         setContentView(stage);
         setupInsets();
@@ -396,6 +409,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
         // デモ中は、どのボタンでも終わる(押したキーは操作に使わない)
         if (demoOn && !passToSystem(code)) { if (e.getAction() == KeyEvent.ACTION_UP) stopDemo(); return true; }
         recordKey(e, "画面");
+        if (corp != null && e.getAction() == KeyEvent.ACTION_DOWN) corp.skipToEnd(); // ロゴの演出中のキーは完成形へ飛ばす(キーはそのまま使う)
         if (passToSystem(code)) return super.dispatchKeyEvent(e);
         return router.onKey(code, e.getAction(), e.getRepeatCount(), e.getEventTime(), false, e);
     }
