@@ -1,6 +1,6 @@
 # PR の検査（check）。手元で回せる試験と、tools の構文の確かめを動かす。署名・配布・秘密情報は使わない（配布は android.yml）。
 # - 自宅の Mac のランナー（macos）で動く。GitHub Actions は使わない
-# - Gradle の単体試験：apps/updater（Ed25519Test・UpbeaterTest）と apps/duo（PanesLogicTest・TurnPlanTest・DialServerTest。JUnit なしの main プログラム）
+# - Gradle の単体試験：apps/updater（Ed25519Test・UpbeaterTest）と apps/duo（PanesLogicTest・TurnPlanTest・DialServerTest・CorporateMotionTest。JUnit なしの main プログラム）
 # - tools の構文：python は py_compile、worker.js は node --check、sh は bash -n
 # - ツールのそろえ方は android.yml と同じ（Java 17・21・25、Gradle 8.14.3、Android SDK を ~/.duo-cruise/tools に置く）
 name: check
@@ -117,7 +117,7 @@ jobs:
 
       # 本体の試験は JUnit ではなく、main で動く Java のプログラム（apps/duo/app/build.gradle に JUnit が無いため）。
       # 本体を Gradle でコンパイルし（これも確かめになる）、その結果と android.jar を使って試験を javac で作って動かす。「すべて合格」が出なければ失敗
-      - name: Duo Cruise 本体のコンパイルと試験（PanesLogicTest・TurnPlanTest・DialServerTest）
+      - name: Duo Cruise 本体のコンパイルと試験（PanesLogicTest・TurnPlanTest・DialServerTest・CorporateMotionTest）
         working-directory: apps/duo
         run: |
           set -euo pipefail
@@ -128,7 +128,7 @@ jobs:
           CP="$CLS:$RJAR:$ANDROID_HOME/platforms/android-34/android.jar"
           OUT="$RUNNER_TEMP/duo-test-classes"
           rm -rf "$OUT" && mkdir -p "$OUT"
-          for t in main.PanesLogicTest main.TurnPlanTest main.tv.DialServerTest; do
+          for t in main.PanesLogicTest main.TurnPlanTest main.tv.DialServerTest main.CorporateMotionTest; do
             f="app/src/test/java/com/yuki/duocruise/$(echo "$t" | tr . /).java"
             "$JAVA_HOME/bin/javac" -encoding UTF-8 --release 17 -cp "$CP" -d "$OUT" "$f"
             "$JAVA_HOME/bin/java" -cp "$OUT:$CP" "com.yuki.duocruise.$t" > "$OUT/$t.log" 2>&1 || { cat "$OUT/$t.log"; echo "$t が不合格です"; exit 1; }
