@@ -12,9 +12,36 @@ import android.graphics.drawable.StateListDrawable;
 final class Theme {
     private Theme() {}
 
+    // ── ブランドの色(love-rhetoric-brand 第 4 版・DuoCruise のロゴ)。画面のコードはここだけを使う ──
+    /** 墨(夜の地・昼の文字)。純黒は使わない。 */
+    static final int INK = 0xFF141414;
+    /** 白(昼の地・夜の文字)。純白は使わない。 */
+    static final int WHITE = 0xFFFAFAFA;
+    /** 生成り(温かみの白)。 */
+    static final int PAPER = 0xFFF4F2EE;
+    /** DuoCruise の琥珀(CarPlay 側)。明るい方と濃い方。 */
+    static final int DUO_AMBER = 0xFFFFA347, DUO_AMBER_DEEP = 0xFFFF5C3C;
+    /** DuoCruise の青(YouTube 側)。明るい方と濃い方。 */
+    static final int DUO_BLUE = 0xFF3CA8FF, DUO_BLUE_DEEP = 0xFF2860F0;
+    /** 朱(句点・要所の一点だけ)。白地用・黒地用。 */
+    static final int VERMILION_LIGHT = 0xFFC8321E, VERMILION_DARK = 0xFFD3341F;
+
+    /** 昼夜で変わる、メニューの色の組。 */
+    static final class Ui {
+        final int bg, fg, fgDim, fgVal, glow, vermilion;
+        Ui(boolean night) {
+            bg = night ? 0xFC141414 : 0xFCFAFAFA;          // 墨・白の面(後ろの文字が透けて項目と重ならないよう、ほぼ不透明)
+            fg = night ? WHITE : INK;
+            fgDim = night ? 0xB3FAFAFA : 0xA6141414;         // 4.5:1 以上(墨・白の面の上)
+            fgVal = night ? 0xD9FAFAFA : 0xCC141414;
+            glow = night ? WHITE : DUO_BLUE_DEEP;
+            vermilion = night ? VERMILION_DARK : VERMILION_LIGHT;
+        }
+    }
+
     // ── 発光する縁(このアプリの統一した見た目)。基本は白、状態で色が変わる ──────
-    /** 既定(白)。状態に応じて下の色に変わる。 */
-    static final int NEON_WHITE = 0xFFFFFFFF;
+    /** 既定(白。純白でなくブランドの白)。状態に応じて下の色に変わる。 */
+    static final int NEON_WHITE = WHITE;
     /** CarPlay が iPhone とつながっている(良好)。 */
     static final int NEON_LINK = 0xFF59E3B0;   // ティール
     /** ナビ案内中。 */
@@ -87,7 +114,7 @@ final class Theme {
     /** ボタンの背景。選んでいる間は明るく、白い縁(3dp)。 */
     static Drawable tile(int color, float dp) {
         GradientDrawable on = round(CARD_FOCUS, 14 * dp);
-        on.setStroke(Math.round(3 * dp), Color.WHITE);
+        on.setStroke(Math.round(3 * dp), WHITE);
         GradientDrawable off = round(color, 14 * dp);
         StateListDrawable s = new StateListDrawable();
         s.addState(new int[]{android.R.attr.state_focused}, on);

@@ -19,7 +19,7 @@ final class RecMark extends View {
         super(c);
         dp = c.getResources().getDisplayMetrics().density;
         dot.setColor(0xFFFF3B30);          // 録画の赤
-        text.setColor(0xFFFFFFFF);
+        text.setColor(Theme.WHITE);
         text.setFakeBoldText(true);
         text.setTextSize(13 * dp);
         setVisibility(GONE);

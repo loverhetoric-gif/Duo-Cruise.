@@ -26,7 +26,7 @@ final class GlowLayer extends View {
     private final float widthDp;
     private final int cycles, dir;
     private float strength, phase;
-    private int color = 0xFFFFFFFF;
+    private int color = Theme.WHITE;
     private float spotX, spotY, spotR, spotK; // 応答の光: 位置・半径・強さ
 
     GlowLayer(Context c, float widthDp, float blurDp, int cycles, int dir) {

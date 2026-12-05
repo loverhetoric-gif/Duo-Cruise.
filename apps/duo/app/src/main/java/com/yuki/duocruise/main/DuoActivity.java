@@ -143,7 +143,10 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
             final long bootAt = android.os.SystemClock.uptimeMillis();
             DuoLog.log("起動演出: LOVE rhetoric " + (corp.full() ? "全編" : corp.still() ? "完成形(動きを減らす)" : "完成形だけ") + " → DuoCruise");
             CorporateView c = corp;
-            c.play(() -> splash.play(Store.bootSound(this), () -> { if (!first) revealMain(splash.still()); }, () -> {
+            c.play(() -> splash.play(Store.bootSound(this), () -> {
+                ConnLog.event("sys", "main-shown", "ms", android.os.SystemClock.uptimeMillis() - bootAt, "corp", c.full() ? "full" : "short");
+                if (!first) revealMain(splash.still());
+            }, () -> {
                 stage.removeView(splash);
                 ConnLog.event("sys", "boot-shown", "ms", android.os.SystemClock.uptimeMillis() - bootAt, "corp", c.full() ? "full" : "short");
                 if (first) guide.reveal(this::guideDone);
@@ -167,6 +170,17 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
             main.post(() -> { if (!Store.single(this)) animateYt(targetYt()); });
         });
 
+        // 起動の処理(CarPlay・運転状態の監視・タッチパッド・記録)は、最初のコマを描いた直後に始める。
+        // onCreate の中で始めると、起動演出の最初のコマが 1〜3 秒遅れていた(2026-12-05 エミュレーター:
+        // 起動演出が見えるまでの間に Skipped 54 frames・Davey 1464ms)。演出は最初のコマから時計を数えるので、
+        // その遅れがそのまま左右の窓が見えるまでの時間に足されていた
+        android.view.Choreographer.getInstance().postFrameCallback(t -> main.post(() -> {
+            if (!isDestroyed()) startServices();
+        }));
+    }
+
+    /** 起動の処理(最初のコマの後に 1 回だけ)。 */
+    private void startServices() {
         askPermissions();
         // CarPlay は開いたら自動で始め、失敗・切断したら監視がつなぎ直す
         startCar("開いたので自動で");
@@ -1308,7 +1322,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
         if (stage == null) return;
         if (demoCaption == null) {
             demoCaption = new android.widget.TextView(this);
-            demoCaption.setTextColor(0xFFFFFFFF);
+            demoCaption.setTextColor(Theme.WHITE);
             demoCaption.setTextSize(20);
             demoCaption.setBackgroundColor(0xB3000000);
             int p = Math.round(14 * getResources().getDisplayMetrics().density);

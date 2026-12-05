@@ -40,7 +40,7 @@ final class ModeTag extends View {
         dp = c.getResources().getDisplayMetrics().density;
         plate.setColor(0xCC0A0A0C);
         core.setStyle(Paint.Style.FILL);
-        name.setColor(0xFFFFFFFF);
+        name.setColor(Theme.WHITE);
         name.setFakeBoldText(true);
         name.setTextSize(19 * dp);
         name.setTextAlign(Paint.Align.CENTER);

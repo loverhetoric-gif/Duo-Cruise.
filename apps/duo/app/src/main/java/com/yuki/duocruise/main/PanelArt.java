@@ -24,7 +24,7 @@ final class PanelArt extends View {
     private int page;
     private float t; // 0〜1 の一巡
     private boolean night = true;
-    private int fg = 0xFFFFFFFF, neon = 0xFFFFFFFF, neonColor = 0;
+    private int fg = Theme.WHITE, neon = Theme.WHITE, neonColor = 0;
     private android.animation.ValueAnimator loop;
 
     PanelArt(Context c) {
@@ -95,10 +95,15 @@ final class PanelArt extends View {
     /** ネオンの縁(ぼかしを使わず、太く薄い線を重ねる)。 */
     private void glow(RectF box, int color, float k) { Theme.neonEdge(cvRef, box, dp, 0, k, color); }
 
+    /**
+     * 枠の見本。CarPlay は DuoCruise の琥珀、YouTube は青で描き、どちらの枠かを色で分かるようにする(2026-12-05 刷新)。
+     * k が大きいほど(選んでいる・操作対象)濃く。
+     */
     private void paneBox(RectF box, boolean tv, float k) {
-        fill.setColor(a(fg, 0.05f + 0.05f * k)); cvRef.drawRect(box, fill);
-        stroke(box, a(fg, 0.45f), 1f);
-        icon(box, tv, a(fg, 0.55f + 0.4f * k));
+        int c = tv ? (night ? Theme.DUO_BLUE : Theme.DUO_BLUE_DEEP) : (night ? Theme.DUO_AMBER : Theme.DUO_AMBER_DEEP);
+        fill.setColor(a(c, 0.10f + 0.16f * k)); cvRef.drawRect(box, fill);
+        stroke(box, a(c, 0.50f + 0.4f * k), 1.2f);
+        icon(box, tv, a(c, 0.65f + 0.35f * k));
     }
 
     /** 枠の中の印: CarPlay は車の地図の矢印、YouTube は再生の三角。 */
@@ -141,7 +146,7 @@ final class PanelArt extends View {
     private void turnHint(RectF s) {
         a.set(s); inset(a, 4); paneBox(a, false, 0.2f);
         b.set(s.right - s.width() * 0.3f, s.top + 10 * dp, s.right - 10 * dp, s.top + s.height() * 0.42f);
-        fill.setColor(night ? 0xCC000000 : 0xE6FFFFFF); cvRef.drawRect(b, fill);
+        fill.setColor(night ? (Theme.INK & 0xCCFFFFFF) : (Theme.WHITE & 0xE6FFFFFF)); cvRef.drawRect(b, fill);
         glow(b, neon, 0.7f);
         float cx = b.left + b.height() * 0.5f, cy = b.centerY(), u = b.height() * 0.22f;
         line.setColor(fg); line.setStrokeWidth(3 * dp);
@@ -161,7 +166,7 @@ final class PanelArt extends View {
         b.set(lerp(s.centerX(), s.right - pw - 8 * dp, k), lerp(s.top, s.bottom - ph - 8 * dp, k),
                 lerp(s.right, s.right - 8 * dp, k), lerp(s.bottom, s.bottom - 8 * dp, k));
         inset(b, 3);
-        fill.setColor(night ? 0xFF101010 : 0xFFF4F4F4); cvRef.drawRect(b, fill);
+        fill.setColor(night ? Theme.INK : Theme.PAPER); cvRef.drawRect(b, fill);
         paneBox(b, true, 1f);
         glow(b, neon, 0.5f + 0.4f * k);
     }

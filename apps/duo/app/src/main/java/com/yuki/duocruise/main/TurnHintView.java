@@ -37,13 +37,13 @@ final class TurnHintView extends View {
         super(c);
         dp = c.getResources().getDisplayMetrics().density;
         plate.setColor(0xB3000000);
-        stroke.setColor(0xFFFFFFFF);
+        stroke.setColor(Theme.WHITE);
         stroke.setStyle(Paint.Style.STROKE);
         stroke.setStrokeWidth(6.5f * dp);
         stroke.setStrokeCap(Paint.Cap.BUTT);
         stroke.setStrokeJoin(Paint.Join.MITER);
-        fill.setColor(0xFFFFFFFF);
-        big.setColor(0xFFFFFFFF);
+        fill.setColor(Theme.WHITE);
+        big.setColor(Theme.WHITE);
         big.setTypeface(Typeface.DEFAULT_BOLD);
         big.setTextSize(30 * dp);
         small.setColor(0xCCFFFFFF);
