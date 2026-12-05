@@ -143,7 +143,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
             final long bootAt = android.os.SystemClock.uptimeMillis();
             DuoLog.log("起動演出: LOVE rhetoric " + (corp.full() ? "全編" : corp.still() ? "完成形(動きを減らす)" : "完成形だけ") + " → DuoCruise");
             CorporateView c = corp;
-            c.play(() -> splash.play(Store.bootSound(this), () -> {
+            c.play(() -> splash.play(Store.bootSound(this), !c.full(), () -> {
                 ConnLog.event("sys", "main-shown", "ms", android.os.SystemClock.uptimeMillis() - bootAt, "proc", sinceProc(), "corp", c.full() ? "full" : "short");
                 if (!first) revealMain(splash.still());
             }, () -> {

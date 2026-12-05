@@ -19,4 +19,9 @@ final class BootMath {
 
     /** ロゴの演出が溶ける割合 d(0〜1)のときの不透明度。直線(RhetoricISM LAUNCH-MOTION §4-1)。 */
     static float dissolveAlpha(float d) { return 1f - Math.max(0f, Math.min(1f, d)); }
+
+    /** DuoCruise の起動演出を見せる時間(消える前まで。ms)。動きを減らす設定 > 開き直し > ふつう の順。 */
+    static long splashShowMs(boolean still, boolean brief, long animMs, long stillMs, long briefMs) {
+        return still ? stillMs : brief ? briefMs : animMs;
+    }
 }

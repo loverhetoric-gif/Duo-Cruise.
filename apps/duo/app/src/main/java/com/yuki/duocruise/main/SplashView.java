@@ -35,6 +35,13 @@ final class SplashView extends View {
      * 一色→色付きの移り変わりの形は同じまま、時間だけ縮めた)。
      */
     static final long ANIM_MS = 1500, FADE_MS = 500, STILL_MS = 900;
+    /**
+     * 同じドライブの中の開き直し(LOVE rhetoric のロゴの演出が完成形だけの時)は、一色→色付きの移り変わりを省き、
+     * 色付きの完成形を少し見せてから消える(ms)。全編は前の全編から 3 時間以上たった起動などで流れる(CorporateMotion.playFull)。
+     */
+    static final long BRIEF_MS = 700;
+    /** 開き直しで、色付きの完成形が浮かぶ時間(ms)。ロゴの演出が溶ける 0.3 秒と重なっても、二つのロゴが同じ濃さで重ならないように。 */
+    static final long BRIEF_IN_MS = 400;
     /** 素材の読み終わりを待つ上限(ms)。 */
     static final long LOAD_WAIT_MS = 1000;
     /** 消えるときの、いちばん強いぼかし(dp)。 */
@@ -49,6 +56,7 @@ final class SplashView extends View {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF symBox = new RectF(), logoBox = new RectF();
     private float t = 0; // 経過(ms)
+    private float briefIn = 1f; // 開き直しで、完成形が浮かぶ割合
     private MediaPlayer sound;
 
     SplashView(Context c) {
@@ -102,8 +110,11 @@ final class SplashView extends View {
      * 時間は ValueAnimator に任せず自分で測る(「アニメーションを減らす」で ValueAnimator が 0 秒になっても、
      * カラーバージョンを見せる時間を保つため)。
      */
-    void play(boolean withSound, Runnable fading, Runnable done) {
-        final long total = (still ? STILL_MS : ANIM_MS) + FADE_MS;
+    void play(boolean withSound, Runnable fading, Runnable done) { play(withSound, false, fading, done); }
+
+    /** brief=true は、同じドライブの中の開き直し(色付きの完成形から始めて短く消える)。 */
+    void play(boolean withSound, boolean brief, Runnable fading, Runnable done) {
+        final long total = BootMath.splashShowMs(still, brief, ANIM_MS, STILL_MS, BRIEF_MS) + FADE_MS;
         final long called = android.os.SystemClock.uptimeMillis();
         final float dp = getResources().getDisplayMetrics().density;
         postOnAnimation(new Runnable() {
@@ -118,7 +129,8 @@ final class SplashView extends View {
                     if (withSound && !still) startSound();
                 }
                 long e = android.os.SystemClock.uptimeMillis() - start;
-                t = still ? ANIM_MS : Math.min(ANIM_MS, e);
+                t = still || brief ? ANIM_MS : Math.min(ANIM_MS, e);
+                briefIn = brief && !still ? ease(e / (float) BRIEF_IN_MS) : 1f;
                 long fadeFrom = total - FADE_MS;
                 float f = e <= fadeFrom ? 0f : ease((e - fadeFrom) / (float) FADE_MS);
                 if (f > 0 && !announced) { announced = true; if (fading != null) fading.run(); }
@@ -174,8 +186,8 @@ final class SplashView extends View {
         logoBox.set((w - logoW) / 2f, top + symS + gap, (w + logoW) / 2f, top + symS + gap + logoH);
         float col = ease((t - 150) / 850f);        // 0.15〜1.0 秒
         float mono = 1 - ease((t - 650) / 850f);   // 0.65〜1.5 秒
-        draw(cv, colSym, symBox, col);
-        draw(cv, colLogo, logoBox, col);
+        draw(cv, colSym, symBox, col * briefIn);
+        draw(cv, colLogo, logoBox, col * briefIn);
         draw(cv, monoSym, symBox, mono);           // モノクロバージョンを上に
         draw(cv, monoLogo, logoBox, mono);
     }

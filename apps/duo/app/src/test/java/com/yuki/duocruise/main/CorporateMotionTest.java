@@ -133,6 +133,10 @@ public final class CorporateMotionTest {
         near("範囲の外は丸める", BootMath.dissolveAlpha(1.4f), 0);
         // 完成後 0.4 秒止め、0.3 秒で溶ける(共通部品の launchScreen.holdAfter・fadeOut)
         check("止める 0.4 秒・溶ける 0.3 秒", CorporateView.HOLD_MS == 400 && CorporateView.DISSOLVE_MS == 300);
+        // DuoCruise の起動演出の長さ:ふつう 1.5 秒、同じドライブの中の開き直し 0.7 秒、動きを減らす設定 0.9 秒(こちらが優先)
+        check("ふつうは 1.5 秒", BootMath.splashShowMs(false, false, SplashView.ANIM_MS, SplashView.STILL_MS, SplashView.BRIEF_MS) == 1500);
+        check("開き直しは 0.7 秒", BootMath.splashShowMs(false, true, SplashView.ANIM_MS, SplashView.STILL_MS, SplashView.BRIEF_MS) == 700);
+        check("動きを減らす設定が優先(0.9 秒)", BootMath.splashShowMs(true, true, SplashView.ANIM_MS, SplashView.STILL_MS, SplashView.BRIEF_MS) == 900);
 
         if (failures == 0) System.out.println("すべて合格(" + passes + " 件)");
         else { System.out.println(failures + " 件 不合格"); System.exit(1); }
