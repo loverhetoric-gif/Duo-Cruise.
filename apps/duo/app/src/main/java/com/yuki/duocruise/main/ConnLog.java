@@ -222,6 +222,7 @@ public final class ConnLog {
     static void carVisible(boolean v, String layout) {
         if (v == carVisible) return;
         carVisible = v;
+        layoutAt = android.os.SystemClock.elapsedRealtime();
         event("carplay", v ? "shown" : "hidden", "layout", layout);
     }
 
@@ -302,6 +303,9 @@ public final class ConnLog {
 
     /** Duo Cruise の画面が見えているか(ほかの画面が前に出ると false)。YouTube が止まった原因の見分けに使う。 */
     public static volatile boolean screenVisible = true;
+
+    /** CarPlay を出した・隠した(1 画面・2 画面の切り替え)最後の時刻(elapsedRealtime)。YouTube が止まった原因の見分けに使う。 */
+    public static volatile long layoutAt;
 
     /** ページの動画の音量・消音・速さ・見え方(30 秒ごとのスナップショットに添える)。 */
     private static volatile String ytMedia;
