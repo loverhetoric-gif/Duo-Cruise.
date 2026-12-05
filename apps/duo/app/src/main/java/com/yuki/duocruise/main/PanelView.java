@@ -148,7 +148,7 @@ final class PanelView extends ViewGroup {
         setClickable(true);             // 下の2画面へタッチを通さない
         setWillNotDraw(false);
         title = text(26, FG, true);
-        crumb = text(13, FG_DIM, false);
+        crumb = text(14, FG_DIM, false);
         close = new CloseX(c);
         close.setOnClickListener(v -> back());
         art = new PanelArt(c);
@@ -176,12 +176,14 @@ final class PanelView extends ViewGroup {
     private void readTheme() {
         night = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-        FG = night ? 0xFFFFFFFF : 0xFF111317;
-        FG_DIM = night ? 0x8CFFFFFF : 0x8C111317;
-        FG_VAL = night ? 0xB3FFFFFF : 0xB3111317;
-        GLOW = night ? 0xFFFFFFFF : 0xFF3D6BFF;
-        // 地: 夜は黒、昼は白(後ろの映像はごくわずかに透ける程度。透けすぎると右側の図と重なって読みにくい)
-        setBackgroundColor(night ? 0xF7050506 : 0xF8F6F7F9);
+        // 2026-12-05 刷新: ブランドの墨・白(Theme.Ui)。純白・純黒は使わない
+        Theme.Ui ui = new Theme.Ui(night);
+        FG = ui.fg;
+        FG_DIM = ui.fgDim;
+        FG_VAL = ui.fgVal;
+        GLOW = ui.glow;
+        // 地: 夜は墨、昼は白(後ろの映像はごくわずかに透ける程度。透けすぎると右側の図と重なって読みにくい)
+        setBackgroundColor(ui.bg);
     }
 
     /** 昼・夜の表示が切り替わったとき、作り直さずに配色だけ合わせ直す。 */
@@ -421,7 +423,7 @@ final class PanelView extends ViewGroup {
         titles.put(p, title.getText().toString());
         StringBuilder path = new StringBuilder();
         for (int q = p; q != MAIN; ) { q = parentPage(q); String t0 = titles.get(q); path.insert(0, (t0 == null ? "" : t0) + "  ›  "); }
-        crumb.setText(p == MAIN ? "Duo Cruise" : path.toString().trim());
+        crumb.setText(p == MAIN ? versionLine() : path.toString().trim());
         close.setVisibility(VISIBLE);
         art.setVisibility(p == LOG ? GONE : VISIBLE);
         art.set(p, night, FG, GLOW, p == NEON_EDIT ? host.neonColor(neonWhich) | 0xFF000000 : p == R_LIGHT ? Store.neonTurn(getContext()) | 0xFF000000 : 0);
@@ -544,16 +546,31 @@ final class PanelView extends ViewGroup {
         }
     }
 
-    /** 選んでいる行は、文字を大きく・純白にして「選択」を表す(発光は使わない)。 */
+    /**
+     * 一番上の階層の見出しの上に出す、バージョン番号と更新日(RhetoricISM 第 1 層 4)。
+     * 更新日は、この機器にこのバージョンが入った日(更新アプリが入れ替えた日)。
+     */
+    private String versionLine() {
+        String date = "";
+        try {
+            long at = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0).lastUpdateTime;
+            date = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date(at));
+        } catch (Exception ignored) { }
+        return "Duo Cruise " + BuildConfig.VERSION_NAME + (date.isEmpty() ? "" : "・" + date);
+    }
+
+    /** 選んでいる行は、文字を大きく・太く・くっきりにして「選択」を表す。 */
     private void paintRow(int i, boolean on) {
         if (i < 0 || i >= list.getChildCount() || i >= items.size()) return;
         Row r = (Row) list.getChildAt(i);
         Item it = items.get(i);
         TextView label = (TextView) r.getChildAt(0);
-        label.setTextColor(on ? FG : FG_DIM);   // 選択=くっきり・非選択=薄く
-        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, on ? 30 : 19);  // 選択で拡大
+        label.setTextColor(on ? FG : FG_DIM);   // 選択=くっきり・非選択=薄く(どちらも 4.5:1 以上)
+        // 2026-12-05 刷新: 選んだ行の跳ねを 19→30 から 21→26 に抑え、ダイヤルを回しても一覧が揺れにくくする
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, on ? 26 : 21);
+        label.setTypeface(on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
         TextView value = (TextView) r.getChildAt(1);
-        value.setTextSize(TypedValue.COMPLEX_UNIT_SP, on ? 24 : 18);
+        value.setTextSize(TypedValue.COMPLEX_UNIT_SP, on ? 22 : 19);
         SliderBar bar = (SliderBar) r.getChildAt(2);
         if (it.slider != null) {
             value.setVisibility(GONE);
@@ -935,7 +952,7 @@ final class PanelView extends ViewGroup {
 
     /** 行を縦に積む。選んでいる行だけ大きく、他は小さくして「選択」を表す(全部が画面に収まる)。 */
     private final class ListPane extends ViewGroup {
-        private static final float FOCUS = 1.9f;  // 選択行は他の何倍の高さか
+        private static final float FOCUS = 1.45f; // 選択行は他の何倍の高さか(2026-12-05 刷新: 1.9 から。一覧の揺れを抑える)
 
         ListPane(Context c) { super(c); setClipChildren(false); setClipToPadding(false); setWillNotDraw(false); }
 
@@ -969,7 +986,13 @@ final class PanelView extends ViewGroup {
             box.set(boxFrom.left + (boxTo.left - boxFrom.left) * boxK, boxFrom.top + (boxTo.top - boxFrom.top) * boxK,
                     boxFrom.right + (boxTo.right - boxFrom.right) * boxK, boxFrom.bottom + (boxTo.bottom - boxFrom.bottom) * boxK);
             Theme.neonEdge(cv, box, dp, 0, editing >= 0 ? 1f : 0.8f, GLOW);
+            // 選んだ行の左端に、DuoCruise の琥珀→青の縦の線(どこを選んでいるかが一瞬で分かる)
+            float bw = 4 * dp, inset = 10 * dp;
+            accent.setShader(new android.graphics.LinearGradient(0, box.top + inset, 0, box.bottom - inset,
+                    Theme.DUO_AMBER, Theme.DUO_BLUE_DEEP, android.graphics.Shader.TileMode.CLAMP));
+            cv.drawRect(box.left + 12 * dp, box.top + inset, box.left + 12 * dp + bw, box.bottom - inset, accent);
         }
+        private final Paint accent = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         private int baseH(int n, int h) {
             if (n <= 0) return 0;
@@ -1030,7 +1053,7 @@ final class PanelView extends ViewGroup {
         private final Paint unit = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint chev = new Paint(Paint.ANTI_ALIAS_FLAG);
         private float frac = 0.5f;
-        private int tint = 0xFFFFFFFF;
+        private int tint = Theme.WHITE;
         private String label = "";
         private boolean on, editing;
         private int lastValue = Integer.MIN_VALUE;
@@ -1074,7 +1097,7 @@ final class PanelView extends ViewGroup {
             lastValue = value;
             track.setColor(withA(FG, on ? 0x40 : 0x26));
             fill.setColor(withA(this.tint, on ? 255 : 190));
-            knob.setColor(night ? 0xFFFFFFFF : this.tint);
+            knob.setColor(night ? Theme.WHITE : this.tint);
             num.setColor(on ? FG : FG_VAL);
             num.setTextSize((on ? 34 : 24) * dp);
             unit.setColor(withA(FG, on ? 0xCC : 0x80));
@@ -1119,7 +1142,7 @@ final class PanelView extends ViewGroup {
                 float span = kx + fade - (x0 - fade);
                 float f = Math.min(0.45f, fade / span);
                 android.graphics.Shader horiz = new android.graphics.LinearGradient(x0 - fade, 0, kx + fade, 0,
-                        new int[]{ 0x00FFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0x00FFFFFF }, new float[]{ 0f, f, 1 - f, 1f },
+                        new int[]{ 0x00FFFFFF, Theme.WHITE, Theme.WHITE, 0x00FFFFFF }, new float[]{ 0f, f, 1 - f, 1f },
                         android.graphics.Shader.TileMode.CLAMP);
                 halo.setShader(new android.graphics.ComposeShader(vert, horiz, android.graphics.PorterDuff.Mode.DST_IN));
                 cv.drawRect(x0 - fade, cy - hh, kx + fade, cy + hh, halo);

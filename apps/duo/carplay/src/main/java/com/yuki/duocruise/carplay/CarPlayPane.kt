@@ -230,6 +230,8 @@ class CarPlayPane @JvmOverloads constructor(
     private var statusText = "停止中"
     private var lastStatus: CarPlayStatus? = null
     private var generation = 0
+    /** いま開いている音の流れ(今の世代のもの。メインスレッドだけで触る)。 */
+    private val openAudio = linkedSetOf<String>()
     private var isRunning = false
     /** パスワードを入力中(未保存)。null なら入力中ではない。 */
     private var typing: StringBuilder? = null
@@ -347,7 +349,9 @@ class CarPlayPane @JvmOverloads constructor(
                         if (myGeneration == generation) {
                             record(DuoRecord.KIND_STATE, "CarPlay の音: $audioType " + (if (active) "開始" else "終了") +
                                 " (再生中のアプリ=${nowPlayingApp ?: "不明"})")
-                            listener?.onAudio(audioType.lowercase(), active)
+                            val t = audioType.lowercase()
+                            if (active) openAudio.add(t) else openAudio.remove(t)
+                            listener?.onAudio(t, active)
                         }
                     }
                 },
@@ -935,6 +939,7 @@ class CarPlayPane @JvmOverloads constructor(
                 conn("session-down", "iphone" to session.host, "current" to (myGeneration == generation).toString())
                 if (myGeneration != generation) return@post
                 setStreaming(false)
+                closeOpenAudio("映像のセッションが切れた")
                 setStatus("CarPlay が切れました(待機中)")
                 record(DuoRecord.KIND_STATE, "CarPlay の映像が切れた")
             }
@@ -1153,7 +1158,21 @@ class CarPlayPane @JvmOverloads constructor(
         listener?.onRecord(kind, text)
     }
 
+    /**
+     * まだ開いている音の流れを「終わった」と持ち主へ知らせる(セッションの切断・停止・つなぎ直し)。
+     * 止めた後の「流れが閉じた」は世代の違いで捨てるため、ここで知らせないと、持ち主の YouTube が
+     * ナビの声の間(無音・スロー)や電話の間(一時停止)のまま戻らない(2026-12-05 の不具合)。
+     */
+    private fun closeOpenAudio(why: String) {
+        if (openAudio.isEmpty()) return
+        val was = openAudio.toList()
+        openAudio.clear()
+        record(DuoRecord.KIND_STATE, "CarPlay の音: 開いたままの流れを終了にした($why) $was")
+        was.forEach { listener?.onAudio(it, false) }
+    }
+
     private fun releaseAll() {
+        closeOpenAudio("CarPlay の停止")
         session = null
         setStreaming(false)
         val c = controller

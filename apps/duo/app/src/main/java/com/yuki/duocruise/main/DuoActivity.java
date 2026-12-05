@@ -143,7 +143,10 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
             final long bootAt = android.os.SystemClock.uptimeMillis();
             DuoLog.log("起動演出: LOVE rhetoric " + (corp.full() ? "全編" : corp.still() ? "完成形(動きを減らす)" : "完成形だけ") + " → DuoCruise");
             CorporateView c = corp;
-            c.play(() -> splash.play(Store.bootSound(this), () -> { if (!first) revealMain(splash.still()); }, () -> {
+            c.play(() -> splash.play(Store.bootSound(this), () -> {
+                ConnLog.event("sys", "main-shown", "ms", android.os.SystemClock.uptimeMillis() - bootAt, "corp", c.full() ? "full" : "short");
+                if (!first) revealMain(splash.still());
+            }, () -> {
                 stage.removeView(splash);
                 ConnLog.event("sys", "boot-shown", "ms", android.os.SystemClock.uptimeMillis() - bootAt, "corp", c.full() ? "full" : "short");
                 if (first) guide.reveal(this::guideDone);
@@ -167,6 +170,17 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
             main.post(() -> { if (!Store.single(this)) animateYt(targetYt()); });
         });
 
+        // 起動の処理(CarPlay・運転状態の監視・タッチパッド・記録)は、最初のコマを描いた直後に始める。
+        // onCreate の中で始めると、起動演出の最初のコマが 1〜3 秒遅れていた(2026-12-05 エミュレーター:
+        // 起動演出が見えるまでの間に Skipped 54 frames・Davey 1464ms)。演出は最初のコマから時計を数えるので、
+        // その遅れがそのまま左右の窓が見えるまでの時間に足されていた
+        android.view.Choreographer.getInstance().postFrameCallback(t -> main.post(() -> {
+            if (!isDestroyed()) startServices();
+        }));
+    }
+
+    /** 起動の処理(最初のコマの後に 1 回だけ)。 */
+    private void startServices() {
         askPermissions();
         // CarPlay は開いたら自動で始め、失敗・切断したら監視がつなぎ直す
         startCar("開いたので自動で");
@@ -365,6 +379,25 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
         stateChanged();
     }
 
+    /** 画面が見えた/隠れた(ほかのアプリが前に出た等)。YouTube が止まった時に、隠れていたかを後から確かめる。 */
+    @Override protected void onStart() {
+        super.onStart();
+        ConnLog.screenVisible = true;
+        ConnLog.event("sys", "screen-visible", "on", true);
+    }
+
+    @Override protected void onStop() {
+        ConnLog.screenVisible = false;
+        ConnLog.event("sys", "screen-visible", "on", false);
+        super.onStop();
+    }
+
+    /** メモリが足りなくなってきた(YouTube の描画が止められる前触れ)。 */
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        ConnLog.event("sys", "trim-memory", "level", level);
+    }
+
     @Override protected void onPause() {
         if (front == this) front = null;
         car.pause();
@@ -494,7 +527,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
      * 曲送り等を渡す側。CarPlay で音楽が鳴っていれば CarPlay、そうでなければ YouTube。
      * (操作中の画面とは別に決める。地図を見ながら YouTube を送れるように)
      */
-    private Pane mediaTarget() { return carSounds.contains("media") ? car : tv; }
+    private Pane mediaTarget() { return carAudio.media() ? car : tv; }
 
     @Override public void action(KeyMap.Action a) {
         if (guiding()) return; // 案内の間は、裏の画面を動かさない
@@ -755,8 +788,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
 
     /** CarPlay の音の有無が変わったら呼ぶ。設定がオンのときだけ、比率(と左右)を自動で変える。 */
     private void updateNavSplit() {
-        boolean voice = false;
-        for (String t : carSounds) if (!t.equals("media")) { voice = true; break; } // ナビ・通知・電話・Siri
+        boolean voice = carAudio.nonMedia(); // ナビ・通知・電話・Siri
         if (!Store.autoSplit(this) || Store.single(this)) {
             // 自動オフ: ナビ中に変えていたら元へ
             if (navEngaged) navRevert();
@@ -1290,7 +1322,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
         if (stage == null) return;
         if (demoCaption == null) {
             demoCaption = new android.widget.TextView(this);
-            demoCaption.setTextColor(0xFFFFFFFF);
+            demoCaption.setTextColor(Theme.WHITE);
             demoCaption.setTextSize(20);
             demoCaption.setBackgroundColor(0xB3000000);
             int p = Math.round(14 * getResources().getDisplayMetrics().density);
@@ -1527,8 +1559,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
 
     /** コンポーネントを作り直して、もう一度始める(前の Wi-Fi・Bluetooth・チップは手放してから)。 */
     private void restartCar() {
-        carSounds.clear();
-        applyDuck();
+        releaseCarAudio("CarPlay のつなぎ直し");
         try { car.destroy(); } catch (Throwable t) { DuoLog.error("CarPlay を止められません: " + DuoLog.why(t)); }
         car = Panes.car(this);
         root.setPanes(car.view(), tv.view(), panel);
@@ -1544,8 +1575,7 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
         DuoLog.log("CarPlay を止めます");
         carOn = false;
         ConnLog.carOn(false, "操作盤・指示で止めた");
-        carSounds.clear();
-        applyDuck();
+        releaseCarAudio("CarPlay の停止");
         try { car.destroy(); } catch (Throwable t) { DuoLog.error("CarPlay を止められません: " + DuoLog.why(t)); }
         car = Panes.car(this);
         root.setPanes(car.view(), tv.view(), panel);
@@ -1814,10 +1844,8 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
         try { return p.status(); } catch (Throwable t) { return "状態を読めません " + DuoLog.why(t); }
     }
 
-    /** いま流れが開いている CarPlay の音の種類(audioType)。 */
-    private final java.util.Set<String> carSounds = new java.util.HashSet<>();
-    /** いま流れが開いているナビの声・通知音の種類(default・alert など)。この間だけ YouTube を下げる。 */
-    private final java.util.Set<String> carVoices = new java.util.HashSet<>();
+    /** いま流れが開いている CarPlay の音の種類(audioType)。ナビの声・電話・音楽の判定もここ(CarAudio)。 */
+    private final CarAudio carAudio = new CarAudio();
     private final Runnable applyDuck = this::applyDuck;
     /** YouTube を下げる速さ(声が聞こえる前に下げ切る)と、戻す速さ。 */
     private static final long DUCK_DOWN_MS = 250, DUCK_UP_MS = 900;
@@ -1829,8 +1857,19 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
     private static final float DUCK_ALERT = 0.2f;
     private boolean voiceDucked;
 
-    private static boolean isVoiceType(String t) {
-        return !t.equals("media") && !t.equals("telephony") && !t.equals("speechrecognition");
+    /**
+     * CarPlay の音の流れを全部終わったことにして、YouTube を戻す(つなぎ直し・停止・切断)。
+     * 前のつなぎの「流れが閉じた」は届かないことがあるため(世代の違いで捨てられる)、ここで必ず消す。
+     * 2026-12-05: ナビの声の流れだけ消し忘れ、YouTube が無音・スローのまま戻らなかった(CarAudio の説明)。
+     */
+    private void releaseCarAudio(String why) {
+        java.util.List<String> was = carAudio.reset();
+        main.removeCallbacks(applyDuck);
+        if (!was.isEmpty()) {
+            ConnLog.event("youtube", "audio-reset", "why", why, "streams", was.toString());
+            Trace.event("car-audio", "全部終了(" + why + ") " + was);
+        }
+        applyDuck();
     }
 
     /**
@@ -1841,9 +1880,8 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
     static void carAudio(String audioType, boolean active) {
         DuoActivity a = live;
         if (a == null) return;
-        boolean voice = isVoiceType(audioType);
-        if (active) { a.carSounds.add(audioType); if (voice) a.carVoices.add(audioType); }
-        else { a.carSounds.remove(audioType); a.carVoices.remove(audioType); }
+        boolean voice = CarAudio.isVoiceType(audioType);
+        a.carAudio.set(audioType, active);
         Trace.event("car-audio", audioType + (active ? " 開始" : " 終了"));
         a.main.removeCallbacks(a.applyDuck);
         if (!active && voice) a.main.postDelayed(a.applyDuck, DUCK_RELEASE_MS);
@@ -1871,21 +1909,20 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
     private void applyDuck() {
         float level = 1f;
         boolean call = false;
-        for (String t : carSounds)
-            if (t.equals("telephony") || t.equals("speechrecognition")) { level = 0f; call = true; }
+        if (carAudio.call()) { level = 0f; call = true; }
         if (alertDucked) level = Math.min(level, DUCK_ALERT); // Y!カーナビの警告音
         fadeDuckTo(level); // 急に切り替えず、自然に上げ下げする(ナビの声の間は tv-voice.js が音量を持つ)
         // ナビの声: 流れが開いている間だけ。曲がり角の距離・画面の切り替えには連動させない
-        boolean voice = !carVoices.isEmpty();
+        boolean voice = carAudio.voice();
         boolean pause = Store.navVideo(this) == Store.NAV_VIDEO_PAUSE;
         if (voice != voiceDucked) {
             voiceDucked = voice;
             Trace.event("duck", (voice ? "ナビの声: 無音へ・" + (pause ? "一時停止" : "スロー") : "ナビの声の終わり: 戻す")
-                    + " 声の流れ=" + carVoices + " 流れ全部=" + carSounds);
+                    + " 声の流れ=" + carAudio.voices() + " 流れ全部=" + carAudio);
         }
         tv.voice(voice, pause);
         tv.hold(call); // 電話・Siri の間は一時停止。終われば再開
-        ConnLog.ytVoice(voice, call);
+        ConnLog.ytVoice(voice, call, carAudio.toString());
     }
 
     /** YouTube の音量を目標へ。下げるのは速く、戻すのはゆっくり。フェードは YouTube の中で1回だけ行う。 */
@@ -1895,10 +1932,10 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
         long ms = target < curDuck ? DUCK_DOWN_MS : DUCK_UP_MS;
         curDuck = target;
         tv.duck(target, ms);
-        ConnLog.ytDuck(target, "声の流れ=" + carVoices + " 流れ全部=" + carSounds + (alertDucked ? " Y!警告" : ""));
+        ConnLog.ytDuck(target, "声の流れ=" + carAudio.voices() + " 流れ全部=" + carAudio + (alertDucked ? " Y!警告" : ""));
         // 実際に YouTube の音量を動かした時刻と理由を走行記録へ(声の流れ・実音との、ずれを数字で確かめるため)
-        Trace.event("duck", Math.round(target * 100) + "% " + ms + "ms 声の流れ=" + carVoices
-                + " 流れ全部=" + carSounds + (alertDucked ? " Y!警告" : ""));
+        Trace.event("duck", Math.round(target * 100) + "% " + ms + "ms 声の流れ=" + carAudio.voices()
+                + " 流れ全部=" + carAudio + (alertDucked ? " Y!警告" : ""));
     }
 
     /** 状態が変わったら、少し待ってまとめて1回送る。 */

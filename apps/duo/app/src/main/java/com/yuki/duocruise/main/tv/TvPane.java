@@ -114,6 +114,7 @@ public final class TvPane {
         main.postDelayed(poller, POLL_MS);
         new Thread(this::probeJavaSide, "duo-tv-probe").start();
         startDial();
+        startAudioWatch();
     }
 
     // ---------------- 約束の API ----------------
@@ -123,6 +124,7 @@ public final class TvPane {
     /** コマンダーのキーを YouTube へ。届けたら true。戻る=Esc、決定=Enter、上下左右=矢印。 */
     public boolean onKey(KeyEvent e) {
         if (web == null || destroyed) return false;
+        lastUserAt = SystemClock.elapsedRealtime();
         // 再生・一時停止のキー(ステアリング等)は、TV 向けがキーとして受けないので、動画を直接操作する
         switch (e.getKeyCode()) {
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: case KeyEvent.KEYCODE_HEADSETHOOK:
@@ -158,6 +160,7 @@ public final class TvPane {
      */
     public void typeText(String text) {
         if (web == null || destroyed || text.isEmpty()) return;
+        lastUserAt = SystemClock.elapsedRealtime();
         if (!web.hasFocus()) web.requestFocus();
         android.view.KeyCharacterMap map = android.view.KeyCharacterMap.load(android.view.KeyCharacterMap.VIRTUAL_KEYBOARD);
         KeyEvent[] keys = map.getEvents(text.toCharArray());
@@ -200,6 +203,7 @@ public final class TvPane {
     /** タッチパッドからの1つのキー(消す・改行など)を、そのままページへ渡す。 */
     public void typeKey(int code) {
         if (web == null || destroyed) return;
+        lastUserAt = SystemClock.elapsedRealtime();
         if (!web.hasFocus()) web.requestFocus();
         long t = SystemClock.uptimeMillis();
         web.dispatchKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0));
@@ -242,6 +246,7 @@ public final class TvPane {
         main.removeCallbacksAndMessages(null);
         stopNetWatch();
         stopDial();
+        stopAudioWatch();
         abandonFocus();
         flushCookies();
         if (web != null) {
@@ -315,7 +320,7 @@ public final class TvPane {
         if ((app.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             WebView.setWebContentsDebuggingEnabled(true);
         }
-        web = new WebView(act);
+        web = new KeepPlayingWebView(act);
         web.setBackgroundColor(Color.BLACK);
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
@@ -410,6 +415,7 @@ public final class TvPane {
         }
 
         @Override public void onPageStarted(WebView v, String url, Bitmap favicon) {
+            keepVisible(v);
             loadState = "読込中";
             loadFailed = false;
         }
@@ -614,7 +620,8 @@ public final class TvPane {
             + "var q=v.getVideoPlaybackQuality?v.getVideoPlaybackQuality():null;"
             + "return JSON.stringify({p:!v.paused&&!v.ended,w:v.videoWidth,h:v.videoHeight,"
             + "d:q?q.droppedVideoFrames:-1,f:q?q.totalVideoFrames:-1,m:v.muted,id:id,t:v.currentTime,"
-            + "rs:v.readyState,sk:v.seeking,en:v.ended,"
+            + "rs:v.readyState,sk:v.seeking,en:v.ended,vol:Math.round(v.volume*100),rate:v.playbackRate,"
+            + "va:window.__duoVoiceActive?(window.__duoVoiceActive()?1:0):0,"
             + "ec:v.error?v.error.code:0,em:v.error?(v.error.message||''):''});})()";
 
 
@@ -652,6 +659,7 @@ public final class TvPane {
             if (destroyed) return;
             if (web != null) web.evaluateJavascript(POLL_JS, TvPane.this::onPoll);
             injectAmbient(); // 読み直しで消えても次の確認で戻る(2回目以降は設定を渡すだけ)
+            keepVisible(web);
             if (voiceOn) sendVoice(); // ナビの声の間にページが読み直されても、無音・スローに戻す
             // 動画が切り替わると音量が戻ることがあるので、下げている間は5秒ごとにかけ直す
             if (web != null && duck < 1f && !voiceOn) web.evaluateJavascript(
@@ -679,6 +687,11 @@ public final class TvPane {
                     : (!o.optBoolean("p") && o.optInt("rs", 4) < 3 && !o.optBoolean("sk")) ? "paused"
                     : (o.optInt("rs", 4) < 3 || o.optBoolean("sk")) ? "loading" : p ? "playing" : "paused";
             com.yuki.duocruise.main.ConnLog.yt(ytState, res, ec != 0 ? "MediaError " + ec + " " + o.optString("em") : null);
+            String media = "vol=" + o.optInt("vol", -1) + " rate=" + o.optDouble("rate", 1) + (o.optBoolean("m") ? " 消音" : "")
+                    + (!com.yuki.duocruise.main.ConnLog.screenVisible ? " 画面が隠れている" : "") + (o.optInt("va") == 1 ? " 声の対応中" : "");
+            com.yuki.duocruise.main.ConnLog.ytMedia(media);
+            checkSilent(p, o, media);
+            if (playing && !p && !o.optBoolean("en") && ec == 0) notePause(o, media);
             boolean changed = !now.equals(playState);
             playState = now;
             if (changed) TvLog.state(app, "再生の状態: " + now);
@@ -695,6 +708,164 @@ public final class TvPane {
             }
         } catch (Exception ignored) {
             // ページ切り替え中など
+        }
+    }
+
+    // ---------------- 画面が隠れても再生を続ける ----------------
+
+    /**
+     * 窓が隠れても、WebView(Chromium)には「見えている」と伝える WebView。
+     * Android の Chromium は、窓が隠れると動画を自分で一時停止する(ページの pause() を通らない。
+     * 2026-12-05 エミュレーターで確認: 設定アプリを前に出すと pause の出来事だけが出て止まり、戻すと再開)。
+     * 車では Duo Cruise の上に更新アプリの確認・OTTO のボタン帯のホームなどが出るたびに、YouTube の音が止まっていた。
+     */
+    static final class KeepPlayingWebView extends WebView {
+        KeepPlayingWebView(Context c) { super(c); }
+
+        @Override protected void onWindowVisibilityChanged(int visibility) {
+            if (visibility != View.VISIBLE) com.yuki.duocruise.main.ConnLog.event("youtube", "window-hidden-kept", "v", visibility);
+            super.onWindowVisibilityChanged(View.VISIBLE);
+        }
+    }
+
+    /**
+     * ページから見て、いつも「見えている」ことにする。
+     * 2026-12-05 エミュレーター(1480×480)で再現: Duo Cruise の上に別の画面(設定・更新アプリの確認・OTTO の
+     * フローティングボールのホームなど)が出ると、WebView のページが visibilityState=hidden になり、
+     * TV 向け YouTube は再生の画面(#/watch)を離れてホームへ戻り、動画を捨てていた(pause の出来事も出ずに音が止まる)。
+     * document.hidden・visibilityState を「見えている」に固定し、visibilitychange をページへ渡さない。
+     * 読み込みの始まり・終わりと 5 秒ごとの確認で入れ直す(何度入れても 1 回だけ効く)。
+     */
+    static final String KEEP_VISIBLE_JS = "(function(){if(window.__duoVisible)return;window.__duoVisible=1;"
+            + "try{Object.defineProperty(Document.prototype,'hidden',{configurable:true,get:function(){return false;}});"
+            + "Object.defineProperty(Document.prototype,'visibilityState',{configurable:true,get:function(){return 'visible';}});"
+            + "Object.defineProperty(Document.prototype,'webkitHidden',{configurable:true,get:function(){return false;}});"
+            + "Object.defineProperty(Document.prototype,'webkitVisibilityState',{configurable:true,get:function(){return 'visible';}});}catch(e){}"
+            + "var stop=function(e){e.stopImmediatePropagation();};"
+            + "['visibilitychange','webkitvisibilitychange','pagehide','freeze'].forEach(function(n){"
+            + "window.addEventListener(n,stop,true);document.addEventListener(n,stop,true);});"
+            + "window.addEventListener('blur',stop,true);})()";
+
+    private void keepVisible(WebView v) {
+        if (v != null && !destroyed) v.evaluateJavascript(KEEP_VISIBLE_JS, null);
+    }
+
+    // ---------------- 音が止まった時の原因の記録と、取り残された無音の戻し ----------------
+
+    /** 利用者がコマンダー・タッチパッドで YouTube を操作した時刻(一時停止の原因を見分ける)。 */
+    private long lastUserAt;
+    /** Duo Cruise 自身が止めた/動かした時刻(電話・Siri の一時停止など)。 */
+    private long lastDuoAt;
+    private int silentPolls;
+
+    /**
+     * 再生中→停止になった(終わり・エラーでない)。誰が止めたかを接続の記録に残す:
+     * 利用者の操作(3 秒以内) / Duo Cruise(電話・Siri・ナビの声。2 秒以内) / 画面が隠れていた / 分からない(iPhone の YouTube・他のアプリの音など)。
+     */
+    private void notePause(JSONObject o, String media) {
+        long now = SystemClock.elapsedRealtime();
+        String by = now - lastDuoAt < 2_000 || held || (voiceOn && voicePause) ? "duo"
+                : now - lastUserAt < 3_000 ? "user"
+                : !com.yuki.duocruise.main.ConnLog.screenVisible ? "hidden" : "unknown";
+        com.yuki.duocruise.main.ConnLog.event("youtube", "pause-cause", "by", by, "media", media,
+                "players", otherPlayers, "out", outputs);
+        TvLog.state(app, "再生が止まった: 原因=" + by + " " + media + " 他の音=" + otherPlayers + " 出力=" + outputs);
+    }
+
+    /**
+     * 再生中なのに音が出ない状態(音量 0・消音・スロー)が、ナビの声の間でも音量を下げる理由も無いのに 2 回続いた(約 10 秒)。
+     * 記録に残し、ナビの声の間を終わらせて音量を戻す(声の終わりの知らせを取りこぼしても、音が戻らないままにしない)。
+     */
+    private void checkSilent(boolean p, JSONObject o, String media) {
+        boolean silent = p && (o.optBoolean("m") || o.optInt("vol", 100) <= 2 || o.optDouble("rate", 1) < 0.2
+                || o.optInt("va") == 1);
+        boolean meant = voiceOn || duck <= 0.05f || held;
+        if (!silent || meant) { silentPolls = 0; return; }
+        if (++silentPolls < 2) return;
+        silentPolls = 0;
+        com.yuki.duocruise.main.ConnLog.event("youtube", "silent-heal", "media", media, "duck", Math.round(duck * 100));
+        TvLog.error(app, "再生中なのに音が出ない状態が続いたので戻します: " + media);
+        if (web == null) return;
+        web.evaluateJavascript("(function(){if(window.__duoVoice)window.__duoVoice(false,{base:" + duck + ",mode:'slow'});"
+                + "var v=document.querySelector('video');if(!v)return;if(v.playbackRate<0.2)v.playbackRate=1;"
+                + "if(v.muted)v.muted=false;if(v.volume<0.03)v.volume=" + duck + ";})()", null);
+    }
+
+    // ---------------- ほかのアプリの音・音の出口(記録用) ----------------
+
+    /** いま鳴っている(このアプリ以外も含む)音の使い道の一覧。例「media,navigation」。 */
+    private volatile String otherPlayers = "";
+    /** 音の出口(スピーカー・Bluetooth・USB など)。 */
+    private volatile String outputs = "";
+    private AudioManager.AudioPlaybackCallback playbackCb;
+    private android.media.AudioDeviceCallback deviceCb;
+
+    private void startAudioWatch() {
+        if (audio == null) return;
+        try {
+            playbackCb = new AudioManager.AudioPlaybackCallback() {
+                @Override public void onPlaybackConfigChanged(List<android.media.AudioPlaybackConfiguration> configs) {
+                    String now = players(configs);
+                    if (now.equals(otherPlayers)) return;
+                    otherPlayers = now;
+                    com.yuki.duocruise.main.ConnLog.event("youtube", "players", "list", now);
+                }
+            };
+            audio.registerAudioPlaybackCallback(playbackCb, main);
+            otherPlayers = players(audio.getActivePlaybackConfigurations());
+            deviceCb = new android.media.AudioDeviceCallback() {
+                @Override public void onAudioDevicesAdded(android.media.AudioDeviceInfo[] added) { outputsChanged("added"); }
+                @Override public void onAudioDevicesRemoved(android.media.AudioDeviceInfo[] removed) { outputsChanged("removed"); }
+            };
+            audio.registerAudioDeviceCallback(deviceCb, main);
+        } catch (Throwable t) {
+            TvLog.error(app, "音の様子を見る準備に失敗: " + t);
+        }
+    }
+
+    private void stopAudioWatch() {
+        if (audio == null) return;
+        try { if (playbackCb != null) audio.unregisterAudioPlaybackCallback(playbackCb); } catch (Throwable ignored) { }
+        try { if (deviceCb != null) audio.unregisterAudioDeviceCallback(deviceCb); } catch (Throwable ignored) { }
+        playbackCb = null;
+        deviceCb = null;
+    }
+
+    private void outputsChanged(String how) {
+        StringBuilder b = new StringBuilder();
+        for (android.media.AudioDeviceInfo d : audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+            if (b.length() > 0) b.append(',');
+            b.append(d.getType());
+        }
+        String now = b.toString();
+        if (now.equals(outputs)) return;
+        outputs = now;
+        com.yuki.duocruise.main.ConnLog.event("youtube", "outputs", "how", how, "types", now);
+    }
+
+    /** 鳴っている音の使い道(USAGE_*)の名前を並べる。状態が「再生中」のものだけ。 */
+    static String players(List<android.media.AudioPlaybackConfiguration> configs) {
+        java.util.TreeSet<String> u = new java.util.TreeSet<>();
+        if (configs != null) for (android.media.AudioPlaybackConfiguration c : configs) {
+            AudioAttributes a = c.getAudioAttributes();
+            if (a != null) u.add(usageName(a.getUsage()));
+        }
+        return String.join(",", u);
+    }
+
+    static String usageName(int usage) {
+        switch (usage) {
+            case AudioAttributes.USAGE_MEDIA: return "media";
+            case AudioAttributes.USAGE_GAME: return "game";
+            case AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE: return "navigation";
+            case AudioAttributes.USAGE_ASSISTANCE_SONIFICATION: return "sonification";
+            case AudioAttributes.USAGE_NOTIFICATION: return "notification";
+            case AudioAttributes.USAGE_ALARM: return "alarm";
+            case AudioAttributes.USAGE_VOICE_COMMUNICATION: return "voice-call";
+            case AudioAttributes.USAGE_NOTIFICATION_RINGTONE: return "ringtone";
+            case AudioAttributes.USAGE_ASSISTANT: return "assistant";
+            case AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY: return "accessibility";
+            default: return "usage" + usage;
         }
     }
 
@@ -866,10 +1037,12 @@ public final class TvPane {
     }
 
     private void pauseVideo() {
+        lastDuoAt = SystemClock.elapsedRealtime();
         if (web != null) web.evaluateJavascript("(function(){var v=document.querySelector('video');if(v)v.pause();})()", null);
     }
 
     private void playVideo() {
+        lastDuoAt = SystemClock.elapsedRealtime();
         if (web != null) web.evaluateJavascript("(function(){var v=document.querySelector('video');if(v)v.play();})()", null);
     }
 
@@ -973,7 +1146,11 @@ public final class TvPane {
             if (id == null) { id = UUID.randomUUID().toString(); prefs.edit().putString("dialUuid", id).apply(); }
             DialServer d = new DialServer(FRIENDLY_NAME, id, new DialServer.Listener() {
                 @Override public void onLaunch(String query, String from) { main.post(() -> launchFromPhone(query, from)); }
-                @Override public void onStop(String from) { main.post(() -> { if (web != null) web.loadUrl(TV_URL); }); }
+                @Override public void onStop(String from) {
+                    // iPhone の YouTube から「停止」(キャストの終わり)。TV 向けのホームへ戻すので、再生も止まる。原因を見分けるため記録する
+                    com.yuki.duocruise.main.ConnLog.event("youtube", "dial-stop", "from", from);
+                    main.post(() -> { if (web != null) web.loadUrl(TV_URL); });
+                }
                 @Override public void log(String line) { TvLog.log(app, line); }
             });
             try {

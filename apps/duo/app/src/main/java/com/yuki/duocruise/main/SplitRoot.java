@@ -583,9 +583,9 @@ final class SplitRoot extends ViewGroup {
 
         SplitLine(Context c) {
             super(c);
-            core.setColor(0xFFFFFFFF);
+            core.setColor(Theme.WHITE);
             plate.setColor(0xB3000000);
-            text.setColor(0xFFFFFFFF);
+            text.setColor(Theme.WHITE);
             text.setTextSize(20 * dp);
             text.setFakeBoldText(true);
             hint.setColor(0xB3FFFFFF);
@@ -689,8 +689,8 @@ final class SplitRoot extends ViewGroup {
         private void update() {
             float k = off() ? 0 : edge * strength;
             float cy = getHeight() / 2f, r = radius();
-            wide.set(0, NeonGlow.mix(color, 0xFFFFFFFF, 0.30f), phase);
-            mid.set(0, NeonGlow.mix(color, 0xFFFFFFFF, 0.15f), phase);
+            wide.set(0, NeonGlow.mix(color, Theme.WHITE, 0.30f), phase);
+            mid.set(0, NeonGlow.mix(color, Theme.WHITE, 0.15f), phase);
             wide.spot(cx(), cy, r, 0.38f * k);
             mid.spot(cx(), cy, r, 0.60f * k);
             invalidate();
@@ -712,7 +712,7 @@ final class SplitRoot extends ViewGroup {
             box.set(0, 0, getWidth(), getHeight());
             line.alpha(Math.min(1f, 1.1f * edge * strength));
             line.spot(cx(), getHeight() / 2f, radius());
-            line.ribbon(cv, box, NeonGlow.LINE_DP * dp, NeonGlow.mix(color, 0xFFFFFFFF, 0.45f), 0, 0, null, null);
+            line.ribbon(cv, box, NeonGlow.LINE_DP * dp, NeonGlow.mix(color, Theme.WHITE, 0.45f), 0, 0, null, null);
         }
     }
 
@@ -768,8 +768,8 @@ final class SplitRoot extends ViewGroup {
         void update() {
             boolean off = edge <= 0 || moving || (panel != null && panel.getVisibility() == VISIBLE);
             float k = off ? 0 : edge * strength;
-            wide.set(0.38f * k, NeonGlow.mix(color, 0xFFFFFFFF, 0.30f), phase);
-            mid.set(0.60f * k, NeonGlow.mix(color, 0xFFFFFFFF, 0.15f), phase);
+            wide.set(0.38f * k, NeonGlow.mix(color, Theme.WHITE, 0.30f), phase);
+            mid.set(0.60f * k, NeonGlow.mix(color, Theme.WHITE, 0.15f), phase);
             invalidate();
         }
 
@@ -792,7 +792,7 @@ final class SplitRoot extends ViewGroup {
             int[] r = activeRect(getWidth(), getHeight());
             box.set(r[0], r[1], r[2], r[3]);
             line.alpha(Math.min(1f, 1.1f * edge * strength));
-            line.ribbon(cv, box, NeonGlow.LINE_DP * dp, NeonGlow.mix(color, 0xFFFFFFFF, 0.45f), 1, phase, null, null);
+            line.ribbon(cv, box, NeonGlow.LINE_DP * dp, NeonGlow.mix(color, Theme.WHITE, 0.45f), 1, phase, null, null);
         }
     }
 }

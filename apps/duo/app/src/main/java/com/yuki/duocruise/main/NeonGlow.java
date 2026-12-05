@@ -30,7 +30,7 @@ import android.graphics.Shader;
  */
 final class NeonGlow {
     /** 白。模様は明るさの起伏だけ(Duo Slate の switched と同じ考え)。 */
-    static final int[] AURORA = { 0xFFFFFFFF };
+    static final int[] AURORA = { Theme.WHITE };
     /** @deprecated 旧名。 */
     static final int[] VIVID = AURORA;
 
@@ -49,7 +49,7 @@ final class NeonGlow {
 
     /** 次の ribbon を、(cx,cy) を中心に半径 r で丸く切り抜く(中心 1 → 外 0)。null で解除。 */
     void spot(float cx, float cy, float r) {
-        spot = r > 0 ? new android.graphics.RadialGradient(cx, cy, r, 0xFFFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP) : null;
+        spot = r > 0 ? new android.graphics.RadialGradient(cx, cy, r, Theme.WHITE, 0x00FFFFFF, Shader.TileMode.CLAMP) : null;
     }
 
     /** 次に描く帯の濃さ(0〜1)。 */
@@ -141,11 +141,11 @@ final class NeonGlow {
         float k = Math.min(1.5f, intensity);
         float wide = Math.min((depthDp > 0 ? depthDp : 64) * dp, Math.min(box.width(), box.height()) * 0.45f);
         p.setAlpha(Math.round(255 * Math.min(1f, 0.34f * k)));
-        ribbon(dst, box, wide, mix(color, 0xFFFFFFFF, 0.3f), 2, phase, WIDE_POS, WIDE_A);
+        ribbon(dst, box, wide, mix(color, Theme.WHITE, 0.3f), 2, phase, WIDE_POS, WIDE_A);
         p.setAlpha(Math.round(255 * Math.min(1f, 0.55f * k)));
-        ribbon(dst, box, 12 * dp, mix(color, 0xFFFFFFFF, 0.15f), 3, -phase, MID_POS, MID_A);
+        ribbon(dst, box, 12 * dp, mix(color, Theme.WHITE, 0.15f), 3, -phase, MID_POS, MID_A);
         p.setAlpha(Math.round(255 * Math.min(1f, 0.8f * k)));
-        ribbon(dst, box, LINE_DP * dp, mix(color, 0xFFFFFFFF, 0.45f), 2, phase, null, null);
+        ribbon(dst, box, LINE_DP * dp, mix(color, Theme.WHITE, 0.45f), 2, phase, null, null);
     }
 
     /** 既定(白)。 */

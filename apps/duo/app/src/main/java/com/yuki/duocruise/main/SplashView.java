@@ -30,7 +30,11 @@ import android.view.animation.LinearInterpolator;
  * 「つながるまでの演出」が始まっているので、起動演出が地続きで続いて見える)。
  */
 final class SplashView extends View {
-    static final long ANIM_MS = 2900, FADE_MS = 700, STILL_MS = 1200;
+    /**
+     * 2026-12-05 刷新: 2900＋700 ms から 1500＋500 ms へ(起動から左右の窓が見えるまでを縮める。
+     * 一色→色付きの移り変わりの形は同じまま、時間だけ縮めた)。
+     */
+    static final long ANIM_MS = 1500, FADE_MS = 500, STILL_MS = 900;
     /** 消えるときの、いちばん強いぼかし(dp)。 */
     static final float BLUR_DP = 28;
 
@@ -48,7 +52,7 @@ final class SplashView extends View {
         try { scale = Settings.Global.getFloat(c.getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f); }
         catch (Exception ignored) { }
         still = scale == 0f;
-        setBackgroundColor(night ? Color.BLACK : Color.WHITE);
+        setBackgroundColor(night ? Theme.INK : Theme.WHITE); // ロゴの演出と同じ地(純白・純黒にしない)
         setClickable(true); // 出ている間は下へ触らせない
         monoSym = bmp(c, night ? R.drawable.boot_symbol_mono_white : R.drawable.boot_symbol_mono_black);
         colSym = bmp(c, night ? R.drawable.boot_symbol_for_black : R.drawable.boot_symbol_for_white);
@@ -129,8 +133,8 @@ final class SplashView extends View {
         float top = (h - (symS + gap + logoH)) / 2f;
         symBox.set((w - symS) / 2f, top, (w + symS) / 2f, top + symS);
         logoBox.set((w - logoW) / 2f, top + symS + gap, (w + logoW) / 2f, top + symS + gap + logoH);
-        float col = ease((t - 500) / 1500f);       // 0.5〜2.0 秒
-        float mono = 1 - ease((t - 1400) / 1500f); // 1.4〜2.9 秒
+        float col = ease((t - 150) / 850f);        // 0.15〜1.0 秒
+        float mono = 1 - ease((t - 650) / 850f);   // 0.65〜1.5 秒
         draw(cv, colSym, symBox, col);
         draw(cv, colLogo, logoBox, col);
         draw(cv, monoSym, symBox, mono);           // モノクロバージョンを上に

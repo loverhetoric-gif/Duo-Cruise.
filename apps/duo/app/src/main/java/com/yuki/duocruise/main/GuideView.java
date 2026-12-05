@@ -58,7 +58,7 @@ final class GuideView extends View {
         super(c);
         dp = c.getResources().getDisplayMetrics().density;
         night = (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        bg = night ? 0xFF000000 : 0xFFFFFFFF;
+        bg = night ? Theme.INK : Theme.WHITE;
         ink = night ? 0xFFF4F2EE : 0xFF0A0A0A;
         sub = night ? 0xA6F4F2EE : 0x990A0A0A;
         faint = night ? 0x26FFFFFF : 0x1A000000;
@@ -176,7 +176,7 @@ final class GuideView extends View {
         cv.drawColor((Math.round(255 * ground) << 24) | (bg & 0xFFFFFF));
         if (bloom > 0) {
             r.set(0, 0, w, h);
-            glow.draw(cv, r, dp, 72, 0.7f * bloom, 0xFFFFFFFF, 0.25f * bloom);
+            glow.draw(cv, r, dp, 72, 0.7f * bloom, Theme.WHITE, 0.25f * bloom);
         }
         if (content <= 0.001f) return;
         float pad = 68 * dp;
