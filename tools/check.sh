@@ -47,6 +47,8 @@ for v in 17 21 25; do
   JAVA_PATHS="${JAVA_PATHS:+$JAVA_PATHS,}$H"
   [ "$v" = 21 ] && echo "JAVA_HOME=$H" >> "$GITHUB_ENV"
 done
+# この手順の中の Gradle・sdkmanager にも、そろえた Java 21 を使わせる（作業場所には JAVA_HOME が無い）
+export JAVA_HOME="$(sed -n 's/^JAVA_HOME=//p' "$GITHUB_ENV" | tail -1)"
 # Gradle の設定は、このビルド専用の置き場所のファイルで渡す（場所に空白があっても崩れない）
 GH="$HOME/.duo-cruise/gradle-home"
 mkdir -p "$GH"
@@ -65,7 +67,7 @@ if [ ! -x "$TOOLS/gradle-$GV/bin/gradle" ]; then
   rm -rf "$T"
 fi
 echo "$TOOLS/gradle-$GV/bin" >> "$GITHUB_PATH"
-JAVA_HOME="$(sed -n 's/^JAVA_HOME=//p' "$GITHUB_ENV" | tail -1)" "$TOOLS/gradle-$GV/bin/gradle" --version | grep -E "^Gradle "
+"$TOOLS/gradle-$GV/bin/gradle" --version | grep -E "^Gradle "
 # Android SDK（あればそれを使う。無ければ Google の一覧から cmdline-tools をダウンロードし、SHA-1 を照らし合わせる）
 SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 SDKM="$SDK/cmdline-tools/latest/bin/sdkmanager"
