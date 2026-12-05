@@ -65,7 +65,7 @@ if [ ! -x "$TOOLS/gradle-$GV/bin/gradle" ]; then
   rm -rf "$T"
 fi
 echo "$TOOLS/gradle-$GV/bin" >> "$GITHUB_PATH"
-"$TOOLS/gradle-$GV/bin/gradle" --version | grep -E "^Gradle "
+JAVA_HOME="$(sed -n 's/^JAVA_HOME=//p' "$GITHUB_ENV" | tail -1)" "$TOOLS/gradle-$GV/bin/gradle" --version | grep -E "^Gradle "
 # Android SDK（あればそれを使う。無ければ Google の一覧から cmdline-tools をダウンロードし、SHA-1 を照らし合わせる）
 SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 SDKM="$SDK/cmdline-tools/latest/bin/sdkmanager"
