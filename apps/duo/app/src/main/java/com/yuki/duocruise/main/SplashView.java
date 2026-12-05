@@ -104,7 +104,6 @@ final class SplashView extends View {
         }
     }
 
-
     /**
      * 出す。消え終わったら done を呼ぶ。withSound=false なら音は鳴らさない。
      * 時間は ValueAnimator に任せず自分で測る(「アニメーションを減らす」で ValueAnimator が 0 秒になっても、
