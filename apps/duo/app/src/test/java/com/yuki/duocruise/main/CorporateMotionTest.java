@@ -120,6 +120,24 @@ public final class CorporateMotionTest {
                         && com.yuki.duocruise.main.tv.TvRetry.isNetError(-8) && com.yuki.duocruise.main.tv.TvRetry.isNetError(-7)
                         && !com.yuki.duocruise.main.tv.TvRetry.isNetError(-1) && !com.yuki.duocruise.main.tv.TvRetry.isNetError(-10));
 
+        // 起動演出の素材の縮め方:OTTO(高さ 480)でシンボル 1024→256(描く 173px を下回らない)、ロゴ 1100→550(描く 442px)
+        check("シンボル 1024 を 173px 用に読むと 1/4", BootMath.sampleSize(1024, 173) == 4);
+        check("ロゴ 1100 を 442px 用に読むと 1/2", BootMath.sampleSize(1100, 442) == 2);
+        check("描く大きさが元より大きい時は縮めない", BootMath.sampleSize(1024, 2000) == 1 && BootMath.sampleSize(1024, 1024) == 1);
+        check("幅が分からない時は縮めない", BootMath.sampleSize(0, 173) == 1 && BootMath.sampleSize(1024, 0) == 1);
+        check("縮めても描く大きさを下回らない", 1024 / BootMath.sampleSize(1024, 300) >= 300 && 1024 / BootMath.sampleSize(1024, 257) >= 257);
+        // ロゴの演出が溶ける:不透明度は直線で 1→0(LAUNCH-MOTION §4-1)
+        near("溶け始めは不透明", BootMath.dissolveAlpha(0f), 1);
+        near("半分で 0.5(直線)", BootMath.dissolveAlpha(0.5f), 0.5);
+        near("溶け終わりは透明", BootMath.dissolveAlpha(1f), 0);
+        near("範囲の外は丸める", BootMath.dissolveAlpha(1.4f), 0);
+        // 完成後 0.4 秒止め、0.3 秒で溶ける(共通部品の launchScreen.holdAfter・fadeOut)
+        check("止める 0.4 秒・溶ける 0.3 秒", CorporateView.HOLD_MS == 400 && CorporateView.DISSOLVE_MS == 300);
+        // DuoCruise の起動演出の長さ:ふつう 1.5 秒、同じドライブの中の開き直し 0.7 秒、動きを減らす設定 0.9 秒(こちらが優先)
+        check("ふつうは 1.5 秒", BootMath.splashShowMs(false, false, SplashView.ANIM_MS, SplashView.STILL_MS, SplashView.BRIEF_MS) == 1500);
+        check("開き直しは 0.7 秒", BootMath.splashShowMs(false, true, SplashView.ANIM_MS, SplashView.STILL_MS, SplashView.BRIEF_MS) == 700);
+        check("動きを減らす設定が優先(0.9 秒)", BootMath.splashShowMs(true, true, SplashView.ANIM_MS, SplashView.STILL_MS, SplashView.BRIEF_MS) == 900);
+
         if (failures == 0) System.out.println("すべて合格(" + passes + " 件)");
         else { System.out.println(failures + " 件 不合格"); System.exit(1); }
     }
