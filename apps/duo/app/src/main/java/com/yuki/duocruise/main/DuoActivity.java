@@ -144,11 +144,11 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
             DuoLog.log("起動演出: LOVE rhetoric " + (corp.full() ? "全編" : corp.still() ? "完成形(動きを減らす)" : "完成形だけ") + " → DuoCruise");
             CorporateView c = corp;
             c.play(() -> splash.play(Store.bootSound(this), () -> {
-                ConnLog.event("sys", "main-shown", "ms", android.os.SystemClock.uptimeMillis() - bootAt, "corp", c.full() ? "full" : "short");
+                ConnLog.event("sys", "main-shown", "ms", android.os.SystemClock.uptimeMillis() - bootAt, "proc", sinceProc(), "corp", c.full() ? "full" : "short");
                 if (!first) revealMain(splash.still());
             }, () -> {
                 stage.removeView(splash);
-                ConnLog.event("sys", "boot-shown", "ms", android.os.SystemClock.uptimeMillis() - bootAt, "corp", c.full() ? "full" : "short");
+                ConnLog.event("sys", "boot-shown", "ms", android.os.SystemClock.uptimeMillis() - bootAt, "proc", sinceProc(), "corp", c.full() ? "full" : "short");
                 if (first) guide.reveal(this::guideDone);
             }), () -> { stage.removeView(c); if (corp == c) corp = null; });
         } else if (first) main.post(this::showGuide);
@@ -174,9 +174,18 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
         // onCreate の中で始めると、起動演出の最初のコマが 1〜3 秒遅れていた(2026-12-05 エミュレーター:
         // 起動演出が見えるまでの間に Skipped 54 frames・Davey 1464ms)。演出は最初のコマから時計を数えるので、
         // その遅れがそのまま左右の窓が見えるまでの時間に足されていた
+        final long createAt = android.os.SystemClock.uptimeMillis();
         android.view.Choreographer.getInstance().postFrameCallback(t -> main.post(() -> {
+            // 起動の時間の記録:プロセスの起動から最初のコマまで(proc)と、onCreate から最初のコマまで(ms)。
+            // main-shown・boot-shown の proc と合わせると、エンジンをかけてから左右の窓が見えるまでが分かる
+            ConnLog.event("sys", "first-frame", "ms", android.os.SystemClock.uptimeMillis() - createAt, "proc", sinceProc());
             if (!isDestroyed()) startServices();
         }));
+    }
+
+    /** このプロセスが始まってからの時間(ms)。 */
+    private static long sinceProc() {
+        return android.os.SystemClock.uptimeMillis() - android.os.Process.getStartUptimeMillis();
     }
 
     /** 起動の処理(最初のコマの後に 1 回だけ)。 */

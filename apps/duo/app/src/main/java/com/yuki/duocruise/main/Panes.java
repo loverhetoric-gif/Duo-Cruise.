@@ -158,11 +158,36 @@ final class Panes {
             this.name = name;
             this.why = why;
             v = new TextView(c);
-            v.setText(Tx.s(R.string.pane_failed, name, why));
-            v.setTextColor(Theme.SUB);
-            v.setTextSize(15);
+            // 2026-12-05: ブランドの墨の地に、見出し(何が開けないか)を生成り・太字、理由を一段薄く小さく。
+            // 左の縁に朱の線を引き、異常だと一目で分かるようにする(2 画面の地は墨なので、昼夜とも墨の地)
+            String all = Tx.s(R.string.pane_failed, name, why);
+            int nl = all.indexOf('\n');
+            android.text.SpannableString t = new android.text.SpannableString(all);
+            if (nl > 0) {
+                t.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, nl, 0);
+                t.setSpan(new android.text.style.RelativeSizeSpan(1.25f), 0, nl, 0);
+                t.setSpan(new android.text.style.ForegroundColorSpan(Theme.PAPER), 0, nl, 0);
+                t.setSpan(new android.text.style.ForegroundColorSpan(0xB3F4F2EE), nl + 1, all.length(), 0);
+            }
+            v.setText(t);
+            v.setTextColor(Theme.PAPER);
+            v.setTextSize(16);
+            v.setLineSpacing(0, 1.3f);
             v.setGravity(Gravity.CENTER);
-            v.setBackgroundColor(Theme.BG);
+            float dp = c.getResources().getDisplayMetrics().density;
+            v.setPadding(Math.round(28 * dp), Math.round(16 * dp), Math.round(28 * dp), Math.round(16 * dp));
+            v.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {
+                    new android.graphics.drawable.ColorDrawable(Theme.INK), edge(Theme.VERMILION_DARK, Math.round(4 * dp)) }));
+        }
+
+        /** 左の縁の線(幅 w px)。 */
+        private static android.graphics.drawable.Drawable edge(int color, int w) {
+            android.graphics.drawable.ShapeDrawable d = new android.graphics.drawable.ShapeDrawable();
+            d.getPaint().setColor(color);
+            android.graphics.drawable.LayerDrawable l = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] { d });
+            l.setLayerGravity(0, Gravity.START | Gravity.FILL_VERTICAL);
+            l.setLayerWidth(0, w);
+            return l;
         }
 
         @Override public View view() { return v; }

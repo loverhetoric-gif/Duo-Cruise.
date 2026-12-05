@@ -7,7 +7,6 @@ import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
-import android.os.Build;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.MotionEvent;
@@ -23,17 +22,16 @@ import android.view.View;
  *       OS の起動画面も同じ色(res の launch_ground)にして切れ目なくつなぎ、DuoCruise の起動演出(純白・純黒の地)へは溶けて移る。
  *       ロゴは昼が白地用、夜が黒地用の色</li>
  *   <li>全編(3.4 秒)は、初めて・更新の後・前の全編から 3 時間以上たった起動だけ。それ以外は完成形を短く見せる</li>
- *   <li>完成後 0.4 秒止め、0.3 秒で溶けるように消えながら、下の DuoCruise の起動演出を始める</li>
+ *   <li>完成後 0.4 秒止め、0.3 秒で溶けるように(不透明度を直線で 1→0。ぼかさない)消えながら、下の DuoCruise の起動演出を始める
+ *       (RhetoricISM LAUNCH-MOTION §4-1・love-rhetoric-brand 第 4 版 shortLogoMotion の launchScreen。0.4・0.3 秒は共通部品の値)</li>
  *   <li>演出中に触ると完成形へ飛ぶ。「アニメーションを減らす」では最初から完成形(ぼかさず透明にするだけ)</li>
  * </ul>
  * 時間は自分で測る(起動直後は CPU が 100% 近く、詰まったときはコマを落とし、演出を間延びさせない)。
  * 毎フレームの作り直し(new)はしない。形は最初に一度だけ Path にする。
  */
 final class CorporateView extends View {
-    /** 完成後に止める時間・溶けて消える時間・短い版で浮かぶ時間(ミリ秒)。 */
+    /** 完成後に止める時間・溶けて消える時間(LAUNCH-MOTION §4-1 の 0.4 秒・0.3 秒)・短い版で浮かぶ時間(ミリ秒)。 */
     static final long HOLD_MS = 400, DISSOLVE_MS = 300, SHORT_IN_MS = 200, STILL_HOLD_MS = 600;
-    /** 溶けるときの、いちばん強いぼかし(dp)。DuoCruise の起動演出(28dp)より控えめ。 */
-    static final float BLUR_DP = 10;
     /** 演出の枠の高さ(画面の高さに対する割合)。完成形のロゴ＋アイコンは、この 1/2.2。 */
     static final float BOX_OF_HEIGHT = 0.40f, MAX_OF_WIDTH = 0.62f;
 
@@ -95,7 +93,6 @@ final class CorporateView extends View {
      * 流す。消え始めたら dissolving(ここで DuoCruise の起動演出を始める)、消え終わったら done を呼ぶ。
      */
     void play(Runnable dissolving, Runnable done) {
-        final float dp = getResources().getDisplayMetrics().density;
         final long showMs = full ? Math.round(CorporateMotion.DURATION * 1000) + HOLD_MS
                 : still ? STILL_HOLD_MS : SHORT_IN_MS + HOLD_MS;
         postOnAnimation(new Runnable() {
@@ -114,18 +111,12 @@ final class CorporateView extends View {
                 CorporateMotion.frame(t, dark, f);
                 float d = eff <= showMs ? 0f : Math.min(1f, (eff - showMs) / (float) DISSOLVE_MS);
                 if (d > 0 && !announced) { announced = true; if (dissolving != null) dissolving.run(); }
-                float ease = d * d * (3 - 2 * d);
-                setAlpha(1f - ease);
-                if (!still && Build.VERSION.SDK_INT >= 31) {
-                    float r = BLUR_DP * dp * ease;
-                    setRenderEffect(r < 0.5f ? null : android.graphics.RenderEffect.createBlurEffect(r, r, android.graphics.Shader.TileMode.CLAMP));
-                }
+                // 溶ける:不透明度を直線で 1→0(LAUNCH-MOTION §4-1)。ぼかしは掛けない
+                // (起動直後の弱い GPU で、全画面のぼかしは DuoCruise の起動演出の最初のコマを遅らせるため)
+                setAlpha(BootMath.dissolveAlpha(d));
                 invalidate();
                 if (d < 1f) postOnAnimation(this);
-                else {
-                    if (Build.VERSION.SDK_INT >= 31) setRenderEffect(null);
-                    done.run();
-                }
+                else done.run();
             }
         });
     }

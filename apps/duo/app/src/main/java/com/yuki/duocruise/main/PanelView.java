@@ -115,7 +115,7 @@ final class PanelView extends ViewGroup {
      * FG＝選んでいる文字、FG_DIM＝選んでいない項目、FG_VAL＝値、GLOW＝縁の光(夜は白、昼は白地で消えないよう青)。
      */
     private boolean night;
-    private int FG, FG_DIM, FG_VAL, GLOW;
+    private int FG, FG_DIM, FG_VAL, GLOW, LOG_BG;
 
     private final Host host;
     private final float dp;
@@ -152,7 +152,7 @@ final class PanelView extends ViewGroup {
         close = new CloseX(c);
         close.setOnClickListener(v -> back());
         art = new PanelArt(c);
-        logText = text(14, Theme.TEXT, false);
+        logText = text(14, FG_VAL, false);
         logText.setTypeface(Typeface.MONOSPACE);
         logText.setPadding(px(14), px(10), px(14), px(10));
         list = new ListPane(c);
@@ -182,6 +182,7 @@ final class PanelView extends ViewGroup {
         FG_DIM = ui.fgDim;
         FG_VAL = ui.fgVal;
         GLOW = ui.glow;
+        LOG_BG = ui.logBg;
         // 地: 夜は墨、昼は白(後ろの映像はごくわずかに透ける程度。透けすぎると右側の図と重なって読みにくい)
         setBackgroundColor(ui.bg);
     }
@@ -189,7 +190,7 @@ final class PanelView extends ViewGroup {
     /** 昼・夜の表示が切り替わったとき、作り直さずに配色だけ合わせ直す。 */
     void applyTheme() {
         readTheme();
-        if (title != null) { title.setTextColor(FG); crumb.setTextColor(FG_DIM); show(page); }
+        if (title != null) { title.setTextColor(FG); crumb.setTextColor(FG_DIM); logText.setTextColor(FG_VAL); show(page); }
     }
 
     private int px(float v) { return Math.round(v * dp); }
@@ -938,7 +939,7 @@ final class PanelView extends ViewGroup {
         if (page == LOG) {
             int listH = (bottom - top) * 3 / 5;        // 下に行、上に本文
             int logBottom = bottom - listH;
-            logText.setBackground(Theme.round(0x4D000000, 12 * dp));
+            logText.setBackground(Theme.round(LOG_BG, 12 * dp));
             place(logText, left, top, left + listW, Math.max(top, logBottom - px(8)), measure);
             if (!measure && logText.getLineHeight() > 0) {
                 int fit = Math.max(1, (logBottom - top - px(20)) / logText.getLineHeight());
