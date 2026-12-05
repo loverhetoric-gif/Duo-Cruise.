@@ -320,7 +320,7 @@ public final class TvPane {
         if ((app.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             WebView.setWebContentsDebuggingEnabled(true);
         }
-        web = new WebView(act);
+        web = new KeepPlayingWebView(act);
         web.setBackgroundColor(Color.BLACK);
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
@@ -415,6 +415,7 @@ public final class TvPane {
         }
 
         @Override public void onPageStarted(WebView v, String url, Bitmap favicon) {
+            keepVisible(v);
             loadState = "読込中";
             loadFailed = false;
         }
@@ -620,7 +621,7 @@ public final class TvPane {
             + "return JSON.stringify({p:!v.paused&&!v.ended,w:v.videoWidth,h:v.videoHeight,"
             + "d:q?q.droppedVideoFrames:-1,f:q?q.totalVideoFrames:-1,m:v.muted,id:id,t:v.currentTime,"
             + "rs:v.readyState,sk:v.seeking,en:v.ended,vol:Math.round(v.volume*100),rate:v.playbackRate,"
-            + "hid:document.visibilityState==='hidden'?1:0,va:window.__duoVoiceActive?(window.__duoVoiceActive()?1:0):0,"
+            + "va:window.__duoVoiceActive?(window.__duoVoiceActive()?1:0):0,"
             + "ec:v.error?v.error.code:0,em:v.error?(v.error.message||''):''});})()";
 
 
@@ -658,6 +659,7 @@ public final class TvPane {
             if (destroyed) return;
             if (web != null) web.evaluateJavascript(POLL_JS, TvPane.this::onPoll);
             injectAmbient(); // 読み直しで消えても次の確認で戻る(2回目以降は設定を渡すだけ)
+            keepVisible(web);
             if (voiceOn) sendVoice(); // ナビの声の間にページが読み直されても、無音・スローに戻す
             // 動画が切り替わると音量が戻ることがあるので、下げている間は5秒ごとにかけ直す
             if (web != null && duck < 1f && !voiceOn) web.evaluateJavascript(
@@ -686,7 +688,7 @@ public final class TvPane {
                     : (o.optInt("rs", 4) < 3 || o.optBoolean("sk")) ? "loading" : p ? "playing" : "paused";
             com.yuki.duocruise.main.ConnLog.yt(ytState, res, ec != 0 ? "MediaError " + ec + " " + o.optString("em") : null);
             String media = "vol=" + o.optInt("vol", -1) + " rate=" + o.optDouble("rate", 1) + (o.optBoolean("m") ? " 消音" : "")
-                    + (o.optInt("hid") == 1 ? " 隠れ" : "") + (o.optInt("va") == 1 ? " 声の対応中" : "");
+                    + (!com.yuki.duocruise.main.ConnLog.screenVisible ? " 画面が隠れている" : "") + (o.optInt("va") == 1 ? " 声の対応中" : "");
             com.yuki.duocruise.main.ConnLog.ytMedia(media);
             checkSilent(p, o, media);
             if (playing && !p && !o.optBoolean("en") && ec == 0) notePause(o, media);
@@ -709,6 +711,45 @@ public final class TvPane {
         }
     }
 
+    // ---------------- 画面が隠れても再生を続ける ----------------
+
+    /**
+     * 窓が隠れても、WebView(Chromium)には「見えている」と伝える WebView。
+     * Android の Chromium は、窓が隠れると動画を自分で一時停止する(ページの pause() を通らない。
+     * 2026-12-05 エミュレーターで確認: 設定アプリを前に出すと pause の出来事だけが出て止まり、戻すと再開)。
+     * 車では Duo Cruise の上に更新アプリの確認・OTTO のボタン帯のホームなどが出るたびに、YouTube の音が止まっていた。
+     */
+    static final class KeepPlayingWebView extends WebView {
+        KeepPlayingWebView(Context c) { super(c); }
+
+        @Override protected void onWindowVisibilityChanged(int visibility) {
+            if (visibility != View.VISIBLE) com.yuki.duocruise.main.ConnLog.event("youtube", "window-hidden-kept", "v", visibility);
+            super.onWindowVisibilityChanged(View.VISIBLE);
+        }
+    }
+
+    /**
+     * ページから見て、いつも「見えている」ことにする。
+     * 2026-12-05 エミュレーター(1480×480)で再現: Duo Cruise の上に別の画面(設定・更新アプリの確認・OTTO の
+     * フローティングボールのホームなど)が出ると、WebView のページが visibilityState=hidden になり、
+     * TV 向け YouTube は再生の画面(#/watch)を離れてホームへ戻り、動画を捨てていた(pause の出来事も出ずに音が止まる)。
+     * document.hidden・visibilityState を「見えている」に固定し、visibilitychange をページへ渡さない。
+     * 読み込みの始まり・終わりと 5 秒ごとの確認で入れ直す(何度入れても 1 回だけ効く)。
+     */
+    static final String KEEP_VISIBLE_JS = "(function(){if(window.__duoVisible)return;window.__duoVisible=1;"
+            + "try{Object.defineProperty(Document.prototype,'hidden',{configurable:true,get:function(){return false;}});"
+            + "Object.defineProperty(Document.prototype,'visibilityState',{configurable:true,get:function(){return 'visible';}});"
+            + "Object.defineProperty(Document.prototype,'webkitHidden',{configurable:true,get:function(){return false;}});"
+            + "Object.defineProperty(Document.prototype,'webkitVisibilityState',{configurable:true,get:function(){return 'visible';}});}catch(e){}"
+            + "var stop=function(e){e.stopImmediatePropagation();};"
+            + "['visibilitychange','webkitvisibilitychange','pagehide','freeze'].forEach(function(n){"
+            + "window.addEventListener(n,stop,true);document.addEventListener(n,stop,true);});"
+            + "window.addEventListener('blur',stop,true);})()";
+
+    private void keepVisible(WebView v) {
+        if (v != null && !destroyed) v.evaluateJavascript(KEEP_VISIBLE_JS, null);
+    }
+
     // ---------------- 音が止まった時の原因の記録と、取り残された無音の戻し ----------------
 
     /** 利用者がコマンダー・タッチパッドで YouTube を操作した時刻(一時停止の原因を見分ける)。 */
@@ -725,7 +766,7 @@ public final class TvPane {
         long now = SystemClock.elapsedRealtime();
         String by = now - lastDuoAt < 2_000 || held || (voiceOn && voicePause) ? "duo"
                 : now - lastUserAt < 3_000 ? "user"
-                : o.optInt("hid") == 1 ? "hidden" : "unknown";
+                : !com.yuki.duocruise.main.ConnLog.screenVisible ? "hidden" : "unknown";
         com.yuki.duocruise.main.ConnLog.event("youtube", "pause-cause", "by", by, "media", media,
                 "players", otherPlayers, "out", outputs);
         TvLog.state(app, "再生が止まった: 原因=" + by + " " + media + " 他の音=" + otherPlayers + " 出力=" + outputs);

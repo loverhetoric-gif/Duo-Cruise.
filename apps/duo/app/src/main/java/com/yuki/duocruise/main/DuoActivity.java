@@ -368,10 +368,12 @@ public class DuoActivity extends Activity implements KeyRouter.Sink, PanelView.H
     /** 画面が見えた/隠れた(ほかのアプリが前に出た等)。YouTube が止まった時に、隠れていたかを後から確かめる。 */
     @Override protected void onStart() {
         super.onStart();
+        ConnLog.screenVisible = true;
         ConnLog.event("sys", "screen-visible", "on", true);
     }
 
     @Override protected void onStop() {
+        ConnLog.screenVisible = false;
         ConnLog.event("sys", "screen-visible", "on", false);
         super.onStop();
     }

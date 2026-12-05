@@ -300,6 +300,9 @@ public final class ConnLog {
         else if (resChanged) event("youtube", "quality", "res", res);
     }
 
+    /** Duo Cruise の画面が見えているか(ほかの画面が前に出ると false)。YouTube が止まった原因の見分けに使う。 */
+    public static volatile boolean screenVisible = true;
+
     /** ページの動画の音量・消音・速さ・見え方(30 秒ごとのスナップショットに添える)。 */
     private static volatile String ytMedia;
     public static void ytMedia(String media) { ytMedia = media; }
