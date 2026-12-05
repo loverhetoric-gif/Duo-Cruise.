@@ -300,6 +300,10 @@ public final class ConnLog {
         else if (resChanged) event("youtube", "quality", "res", res);
     }
 
+    /** ページの動画の音量・消音・速さ・見え方(30 秒ごとのスナップショットに添える)。 */
+    private static volatile String ytMedia;
+    public static void ytMedia(String media) { ytMedia = media; }
+
     /** ページの読み込みの失敗など、YouTube の枠の失敗。 */
     public static void ytError(String what) { ytErr = what; event("youtube", "error", "err", what); }
 
@@ -311,15 +315,19 @@ public final class ConnLog {
     }
 
     /** ナビの声の間(無音・スロー/一時停止)・電話や Siri の間(一時停止)。 */
-    public static void ytVoice(boolean voice, boolean hold) {
-        if (voice != ytVoice) { ytVoice = voice; event("youtube", voice ? "voice-on" : "voice-off"); }
-        if (hold != ytHold) { ytHold = hold; event("youtube", hold ? "hold-on" : "hold-off"); }
+    public static void ytVoice(boolean voice, boolean hold, String streams) {
+        if (voice != ytVoice) { ytVoice = voice; event("youtube", voice ? "voice-on" : "voice-off", "streams", streams); }
+        if (hold != ytHold) { ytHold = hold; event("youtube", hold ? "hold-on" : "hold-off", "streams", streams); }
+        ytStreams = streams;
     }
+    private static volatile String ytStreams = "[]";
 
     static JSONObject ytSnap() {
         JSONObject o = new JSONObject();
         try {
-            o.put("state", ytState).put("duck", Math.round(ytDuck * 100)).put("voice", ytVoice).put("hold", ytHold);
+            o.put("state", ytState).put("duck", Math.round(ytDuck * 100)).put("voice", ytVoice).put("hold", ytHold)
+                    .put("streams", ytStreams);
+            if (ytMedia != null) o.put("media", ytMedia);
             if (ytRes != null) o.put("res", ytRes);
             if (ytErr != null) o.put("lastErr", ytErr);
         } catch (Throwable ignored) { }
