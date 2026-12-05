@@ -321,6 +321,11 @@ public final class TvPane {
             WebView.setWebContentsDebuggingEnabled(true);
         }
         web = new KeepPlayingWebView(act);
+        // 画面に直に触れた時刻(止まった原因を「分からない」にしないため)。触れた操作はそのままページへ渡す
+        web.setOnTouchListener((v, e) -> {
+            if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) lastTouchAt = SystemClock.elapsedRealtime();
+            return false;
+        });
         web.setBackgroundColor(Color.BLACK);
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
@@ -756,16 +761,22 @@ public final class TvPane {
     private long lastUserAt;
     /** Duo Cruise 自身が止めた/動かした時刻(電話・Siri の一時停止など)。 */
     private long lastDuoAt;
+    /** 利用者が YouTube の画面に直に触れた時刻。 */
+    private long lastTouchAt;
     private int silentPolls;
 
     /**
      * 再生中→停止になった(終わり・エラーでない)。誰が止めたかを接続の記録に残す:
-     * 利用者の操作(3 秒以内) / Duo Cruise(電話・Siri・ナビの声。2 秒以内) / 画面が隠れていた / 分からない(iPhone の YouTube・他のアプリの音など)。
+     * 利用者の操作(3 秒以内) / Duo Cruise(電話・Siri・ナビの声。2 秒以内) / 画面に触れた(3 秒以内) /
+     * CarPlay を出した・隠した(5 秒以内) / 画面が隠れていた / 分からない(iPhone の YouTube・他のアプリの音など)。
+     * 2026-12-05 の走行で、CarPlay を隠した前後に「分からない」で 1 回止まった。触れた・隠したを見分けて次に原因を絞る。
      */
     private void notePause(JSONObject o, String media) {
         long now = SystemClock.elapsedRealtime();
         String by = now - lastDuoAt < 2_000 || held || (voiceOn && voicePause) ? "duo"
                 : now - lastUserAt < 3_000 ? "user"
+                : now - lastTouchAt < 3_000 ? "touch"
+                : now - com.yuki.duocruise.main.ConnLog.layoutAt < 5_000 ? "layout"
                 : !com.yuki.duocruise.main.ConnLog.screenVisible ? "hidden" : "unknown";
         com.yuki.duocruise.main.ConnLog.event("youtube", "pause-cause", "by", by, "media", media,
                 "players", otherPlayers, "out", outputs);
