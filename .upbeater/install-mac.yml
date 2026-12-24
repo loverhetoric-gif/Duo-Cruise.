@@ -55,18 +55,20 @@ jobs:
             WAS_RUNNING=1
             pkill -TERM -f "$APP/Contents/MacOS/" || true
             for _ in $(seq 1 20); do running || break; sleep 0.5; done
+            # 終わらないまま入れ替えると、古いバージョンが動き続ける
+            if running; then pkill -KILL -f "$APP/Contents/MacOS/" || true; sleep 1; fi
           fi
-          if [ -d "$APP" ]; then rm -rf "$KEEP"; mv "$APP" "$KEEP"; fi
+          # この手順で開いたままにすると、手順の終わりにアプリも止まるため、Upbeater の目印を外して開く
+          reopen() { [ "$WAS_RUNNING" = 0 ] || env -u UPBEATER_JOB_MARK open -g "$APP"; }
           rollback() {
             echo "$1。直前のバージョンに戻します"
-            rm -rf "$APP"
-            if [ -d "$KEEP" ]; then ditto "$KEEP" "$APP"; fi
+            if [ -d "$KEEP" ]; then rm -rf "$APP"; ditto "$KEEP" "$APP"; fi
+            reopen || true
             exit 1
           }
+          rm -rf "$KEEP"
+          if [ -d "$APP" ]; then mv "$APP" "$KEEP" || { reopen || true; echo "入れ替えられませんでした"; exit 1; }; fi
           mv "$STAGE" "$APP" || rollback "入れ替えられませんでした"
           "$LSREGISTER" -f "$APP" || true
-          if [ "$WAS_RUNNING" = 1 ]; then
-            # この手順で開いたままにすると、手順の終わりにアプリも止まるため、Upbeater の目印を外して開く
-            env -u UPBEATER_JOB_MARK open -g "$APP" || rollback "開き直せませんでした"
-          fi
+          reopen || rollback "開き直せませんでした"
           echo "入れ替えが完了しました：$APP（$(date '+%F %T')）"
