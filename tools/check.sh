@@ -146,4 +146,7 @@ done
 )
 carry
 
+echo "== Mac の入れ替えの定義の確かめ"
+bash "$ROOT/tools/test-install-mac.sh"
+
 echo "検査はすべて合格"

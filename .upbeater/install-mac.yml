@@ -1,0 +1,74 @@
+# Duo Slate（apps/slate）の Mac 版を、main に入ったらすぐこの Mac に入れる（2026-12-22 利用者の指示「Mac版はビルド後即時だ。例外なし」）。
+# - 入れる場所は ~/Applications/DuoSlate.app。起動中だった時だけ、入れ替えの後に開き直す
+# - apps/ の中は変えない（変えると Android 向けの配布が動くため）
+name: install-mac
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/slate/**"
+      - ".upbeater/install-mac.yml"
+  manual: {}
+jobs:
+  mac:
+    name: Mac に入れる
+    runs-on: macos
+    timeout: 30
+    concurrency:
+      group: duo-slate-install-mac
+      cancel-in-progress: false
+    steps:
+      - uses: checkout
+      - name: 署名付きでビルドする
+        working-directory: apps/slate
+        run: |
+          set -euo pipefail
+          xcodegen generate --quiet
+          mkdir -p build
+          LOG="$PWD/build/install-mac.log"
+          ok=0
+          xcodebuild -project DuoSlate.xcodeproj -scheme DuoSlate -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath build/mac-dd \
+            -allowProvisioningUpdates DEVELOPMENT_TEAM="${UPBEATER_APPLE_TEAM:-8NQ4F22H32}" CODE_SIGN_STYLE=Automatic \
+            build > "$LOG" 2>&1 || ok=$?
+          grep -E "error:|BUILD (SUCCEEDED|FAILED)" "$LOG" | sort -u | head -n 60 || true
+          exit $ok
+      - name: 署名を確かめて入れ替える
+        run: |
+          set -euo pipefail
+          NEW="$PWD/apps/slate/build/mac-dd/Build/Products/Release/DuoSlate.app"
+          APP="$HOME/Applications/DuoSlate.app"
+          STAGE="$HOME/Applications/.DuoSlate.staging"
+          KEEP="$HOME/Library/Application Support/DuoSlate/previous"
+          LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+          # 組み立てた場所のアプリは登録を外して消す（同じアプリが 2 つあると、どちらが開くか定まらない）
+          cleanup() { "$LSREGISTER" -u "$NEW" 2>/dev/null || true; rm -rf "$NEW" "$STAGE"; }
+          trap cleanup EXIT
+          codesign --verify --deep --strict "$NEW"
+          mkdir -p "$HOME/Applications" "$(dirname "$KEEP")"
+          # 写し終えてから入れ替える（写しの途中で失敗しても、今のアプリは残る）
+          rm -rf "$STAGE"
+          ditto "$NEW" "$STAGE"
+          running() { pgrep -f "$APP/Contents/MacOS/" >/dev/null 2>&1; }
+          WAS_RUNNING=0
+          if running; then
+            WAS_RUNNING=1
+            pkill -TERM -f "$APP/Contents/MacOS/" || true
+            for _ in $(seq 1 20); do running || break; sleep 0.5; done
+            # 終わらないまま入れ替えると、古いバージョンが動き続ける
+            if running; then pkill -KILL -f "$APP/Contents/MacOS/" || true; sleep 1; fi
+          fi
+          # この手順で開いたままにすると、手順の終わりにアプリも止まるため、Upbeater の目印を外して開く
+          reopen() { [ "$WAS_RUNNING" = 0 ] || env -u UPBEATER_JOB_MARK open -g "$APP"; }
+          rollback() {
+            echo "$1。直前のバージョンに戻します"
+            if [ -d "$KEEP" ]; then rm -rf "$APP"; ditto "$KEEP" "$APP"; fi
+            reopen || true
+            exit 1
+          }
+          rm -rf "$KEEP"
+          if [ -d "$APP" ]; then mv "$APP" "$KEEP" || { reopen || true; echo "入れ替えられませんでした"; exit 1; }; fi
+          mv "$STAGE" "$APP" || rollback "入れ替えられませんでした"
+          "$LSREGISTER" -f "$APP" || true
+          reopen || rollback "開き直せませんでした"
+          echo "入れ替えが完了しました：${APP}（$(date '+%F %T')）"
