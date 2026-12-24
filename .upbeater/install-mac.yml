@@ -71,4 +71,4 @@ jobs:
           mv "$STAGE" "$APP" || rollback "入れ替えられませんでした"
           "$LSREGISTER" -f "$APP" || true
           reopen || rollback "開き直せませんでした"
-          echo "入れ替えが完了しました：$APP（$(date '+%F %T')）"
+          echo "入れ替えが完了しました：${APP}（$(date '+%F %T')）"
